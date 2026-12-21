@@ -99,6 +99,12 @@ flutter run -d <android-device-id> --dart-define-from-file=.env
 
 `.env` is ignored by Git and excluded from Flutter assets. Passing `--dart-define-from-file=.env` makes the supplied key extractable from that local build. Only the Web release uses the public CineVault catalogue function. Never include signing credentials in Dart defines.
 
+## Optional accounts on feature/social-library
+
+[Supabase setup and local verification](docs/SUPABASE.md) covers the database migration, email templates and public client settings for Android, Windows and Web. With accounts configured, open **My Library → Sign in** to register, recover a password or edit a profile. Leaving Supabase unconfigured keeps the guest experience.
+
+Viewing history and backups stay in the existing device library. Signing in or out does not transfer that library to an account. Automatic synchronization is outside this phase.
+
 ## Build and verify
 
 ```sh

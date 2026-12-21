@@ -6,6 +6,7 @@ import '../app/navigation_scope.dart';
 import '../app/route_contract.dart';
 import '../catalogue/catalogue_repository.dart';
 import '../catalogue/entity_ref.dart';
+import '../cloud/accounts.dart';
 import '../library/viewing_statistics.dart';
 import '../library/personal_insights.dart';
 import '../library/personal_library.dart';
@@ -14,6 +15,7 @@ import '../models/media.dart';
 import '../models/watchlist_item.dart';
 import '../providers/watchlist_provider.dart';
 import 'about.dart';
+import 'account_dialog.dart';
 import 'device_key.dart';
 import 'artwork.dart';
 import 'catalogue_widgets.dart';
@@ -361,6 +363,8 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
                   ),
                 ),
               ),
+              if (context.watch<Accounts?>() case final accounts?)
+                AccountButton(accounts: accounts),
               const _LibraryLinks(),
             ],
           ),

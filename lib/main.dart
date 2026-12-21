@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'app/application.dart';
+import 'cloud/accounts.dart';
 import 'ui/device_key.dart';
 import 'ui/design_system.dart' show cineTheme;
 import 'catalogue/catalogue_repository.dart';
@@ -46,6 +47,7 @@ Future<void> main() async {
     performance,
   );
   final app = CineVaultApp(
+    accounts: await initializeAccounts(),
     catalogue: catalogue,
     watchlist: watchlist,
     performance: performance,

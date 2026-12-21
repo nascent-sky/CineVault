@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../app.dart';
+import '../cloud/accounts.dart';
 import '../catalogue/artwork_policy.dart';
 import '../catalogue/catalogue_repository.dart';
 import '../catalogue/entity_ref.dart';
@@ -35,6 +36,7 @@ class CineVaultApp extends StatefulWidget {
     required this.performance,
     required this.startupWatch,
     this.personal,
+    this.accounts,
     this.initializeHive,
     super.key,
   });
@@ -44,6 +46,7 @@ class CineVaultApp extends StatefulWidget {
   final AppPerformance performance;
   final Stopwatch startupWatch;
   final PersonalLibrary? personal;
+  final Accounts? accounts;
   final Future<void> Function()? initializeHive;
 
   @override
@@ -96,6 +99,8 @@ class _CineVaultAppState extends State<CineVaultApp> {
             AppearanceController(initializeHive: widget.initializeHive),
       ),
       Provider.value(value: widget.catalogue),
+      if (widget.accounts != null)
+        Provider<Accounts>.value(value: widget.accounts!),
       Provider.value(value: widget.performance),
       ChangeNotifierProvider(
         create: (_) => ArtworkPolicy(widget.catalogue.transport),
