@@ -170,7 +170,7 @@ class _SignInState extends State<_SignIn> {
         Text(title, style: cineDisplay(context, 28)),
         const SizedBox(height: 12),
         Text(
-          needsCode ? 'Enter the code sent to ${email.text.trim()}.' : 'Accounts are optional. Your library stays on this device and is shared by everyone using this installation.',
+          needsCode ? 'Enter the code sent to ${email.text.trim()}.' : 'Sign in to sync your movies and TV shows. Your guest library stays separate on this device.',
           style: TextStyle(color: context.cine.muted),
         ),
         const SizedBox(height: 20),

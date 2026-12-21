@@ -86,6 +86,12 @@ class WatchlistProvider extends ChangeNotifier implements ViewingStatuses {
     }
   }
 
+  Future<void> applyReplica(
+    Future<Map<String, WatchlistItem?>> Function() persist,
+  ) async {
+    if (await _library.applyReplica(persist)) _notify();
+  }
+
   void _notify() {
     if (_disposed) return;
     _items = _library.items;

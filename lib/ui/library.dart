@@ -7,6 +7,7 @@ import '../app/route_contract.dart';
 import '../catalogue/catalogue_repository.dart';
 import '../catalogue/entity_ref.dart';
 import '../cloud/accounts.dart';
+import '../cloud/library_sync.dart';
 import '../library/viewing_statistics.dart';
 import '../library/personal_insights.dart';
 import '../library/personal_library.dart';
@@ -16,6 +17,7 @@ import '../models/watchlist_item.dart';
 import '../providers/watchlist_provider.dart';
 import 'about.dart';
 import 'account_dialog.dart';
+import 'library_sync_controls.dart';
 import 'device_key.dart';
 import 'artwork.dart';
 import 'catalogue_widgets.dart';
@@ -369,6 +371,8 @@ class _MyLibraryPageState extends State<MyLibraryPage> {
             ],
           ),
         ),
+        if (library.initialized && context.read<LibrarySync?>() != null)
+          const CineSliver(bottom: 8, child: LibrarySyncControls()),
         if (!library.initialized)
           CineSliver(child: _libraryState(library))
         else ...[

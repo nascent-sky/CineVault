@@ -237,6 +237,24 @@ class LibraryRepository implements ViewingStatuses {
     await _reconcileAchievements();
   });
 
+  /// Serialize the local part of a sync with edits. No network I/O belongs
+  /// inside this callback. Unchanged records retain their Quick Log identity.
+  Future<bool> applyReplica(
+    Future<Map<String, WatchlistItem?>> Function() persist,
+  ) => _serialize(() async {
+    _requireReady();
+    final changed = await persist();
+    for (final entry in changed.entries) {
+      if (entry.value == null) {
+        _items.remove(entry.key);
+      } else {
+        _items[entry.key] = entry.value!;
+      }
+    }
+    if (changed.isNotEmpty) await _reconcileAchievements();
+    return changed.isNotEmpty;
+  });
+
   Future<void> _reconcileAchievements() async {
     final watched = _watched.toList();
     final rules = {

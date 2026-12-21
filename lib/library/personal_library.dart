@@ -15,15 +15,18 @@ abstract interface class PersonalStore {
 }
 
 class HivePersonalStore implements PersonalStore {
-  HivePersonalStore({required this.initialize, HiveInterface? hive})
+  HivePersonalStore({required this.initialize, HiveInterface? hive, this.owner})
     : _hive = hive ?? Hive;
   final HiveInterface _hive;
+  final String? owner;
   final Future<void> Function() initialize;
   Future<Box<String>>? _opening;
 
   Future<Box<String>> _open() async {
     await initialize();
-    return _hive.openBox<String>('cinevault_personal_v1');
+    return _hive.openBox<String>(
+      owner == null ? 'cinevault_personal_v1' : 'cinevault_personal_v1_$owner',
+    );
   }
 
   Future<Box<String>> get _box async {

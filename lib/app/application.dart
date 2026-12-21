@@ -37,6 +37,7 @@ class CineVaultApp extends StatefulWidget {
     required this.startupWatch,
     this.personal,
     this.accounts,
+    this.startInLibrary = false,
     this.initializeHive,
     super.key,
   });
@@ -47,6 +48,7 @@ class CineVaultApp extends StatefulWidget {
   final Stopwatch startupWatch;
   final PersonalLibrary? personal;
   final Accounts? accounts;
+  final bool startInLibrary;
   final Future<void> Function()? initializeHive;
 
   @override
@@ -57,11 +59,12 @@ class _CineVaultAppState extends State<CineVaultApp> {
   final _backDispatcher = RootBackButtonDispatcher();
   final _light = cineTheme(Brightness.light);
   final _dark = cineTheme();
-  late final _initialUri =
-      Uri.tryParse(
-        WidgetsBinding.instance.platformDispatcher.defaultRouteName,
-      ) ??
-      Uri(path: '/');
+  late final _initialUri = widget.startInLibrary
+      ? const TabRoute(AppTab.watchlist).uri
+      : Uri.tryParse(
+          WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+        ) ??
+        Uri(path: '/');
   late final _delegate = _CineRouter(
     widget.performance,
     widget.startupWatch,

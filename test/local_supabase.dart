@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'support/live_sync.dart';
+
 import 'package:cinevault/catalogue/entity_ref.dart';
 import 'package:cinevault/cloud/accounts.dart';
 import 'package:cinevault/cloud/cloud_library.dart';
@@ -142,7 +144,19 @@ void main() {
       await b.register(second, password);
       await b.confirm(second, await emailCode(second, 'confirm'));
       final otherId = b.current!.id;
-      expect(await other.from('profiles').select(), isEmpty);
+      await verifySync(
+        first: instance.client,
+        endpoint: endpoint,
+        clientKey: clientKey,
+        email: email,
+        password: '${password}New',
+        otherEmail: second,
+        otherPassword: password,
+      );
+      // Older test accounts can have deliberately shared profiles.
+      final visible = await other.from('profiles').select();
+      expect(visible.every((row) => row['members_visible'] == true), isTrue);
+      expect(visible.where((row) => row['user_id'] == owner), isEmpty);
       expect(await other.from('viewing_library').select(), isEmpty);
       await expectLater(
         other.from('viewing_library').insert({
@@ -179,7 +193,8 @@ void main() {
         ),
       );
       expect(
-        (await other.from('profiles').select()).single['display_name'],
+        (await other.from('profiles').select().eq('user_id', owner))
+            .single['display_name'],
         'Ada',
       );
       expect(

@@ -371,27 +371,26 @@ class LibraryBackup {
     'format': 'cinevault-library',
     'version': 1,
     'personal': personal.toJson(),
-    'watchlist': [
-      for (final item in watchlist)
-        {
-          'id': item.id,
-          'type': item.type,
-          'title': item.title,
-          'poster': item.posterPath,
-          'score': item.rating,
-          'status': item.status.storageKey,
-          'rating': item.userRating,
-          'notes': item.notes,
-          'review': item.review,
-          'genres': item.genres,
-          'genreIds': item.genreIds,
-          'releaseYear': item.releaseYear,
-          'originalLanguage': item.originalLanguage,
-          'added': item.addedAt.toIso8601String(),
-          'watched': item.dateWatched?.toIso8601String(),
-        },
-    ],
+    'watchlist': [for (final item in watchlist) encodeTitle(item)],
     'achievements': achievements.toList()..sort(),
+  };
+
+  static Json encodeTitle(WatchlistItem item) => {
+    'id': item.id,
+    'type': item.type,
+    'title': item.title,
+    'poster': item.posterPath,
+    'score': item.rating,
+    'status': item.status.storageKey,
+    'rating': item.userRating,
+    'notes': item.notes,
+    'review': item.review,
+    'genres': item.genres,
+    'genreIds': item.genreIds,
+    'releaseYear': item.releaseYear,
+    'originalLanguage': item.originalLanguage,
+    'added': item.addedAt.toIso8601String(),
+    'watched': item.dateWatched?.toIso8601String(),
   };
 
   factory LibraryBackup.fromJson(Object? input) {
@@ -406,11 +405,11 @@ class LibraryBackup {
       throw const FormatException('Invalid achievement IDs.');
     }
     return LibraryBackup(PersonalState.fromJson(_map(json['personal'])), [
-      for (final item in _rows(json['watchlist'])) _watchlistItem(item),
+      for (final item in _rows(json['watchlist'])) decodeTitle(item),
     ], strings(json['achievements']).toSet());
   }
 
-  static WatchlistItem _watchlistItem(Json json) {
+  static WatchlistItem decodeTitle(Json json) {
     final id = integer(json['id']);
     final type = MediaKind.parse(text(json['type']));
     final status = WatchStatus.tryParse(json['status']);

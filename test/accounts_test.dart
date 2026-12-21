@@ -1,4 +1,13 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:cinevault/app/library_session.dart';
+import 'package:cinevault/cloud/account_store.dart';
+import 'package:cinevault/cloud/cloud_library.dart';
+import 'package:cinevault/library/hive_library_store.dart';
+import 'package:cinevault/library/personal_library.dart';
+import 'package:hive/hive.dart';
+import 'package:provider/provider.dart';
 
 import 'package:cinevault/app/application.dart';
 import 'package:cinevault/catalogue/catalogue_repository.dart';
@@ -51,7 +60,98 @@ class _Accounts implements Accounts {
   Future<Profile> save(String owner, Profile value) async => profile = value;
 }
 
+class _EmptyCloud implements CloudLibrary {
+  _EmptyCloud(this.owner);
+  @override
+  final String owner;
+  int reads = 0;
+  @override
+  Future<List<CloudTitle>> changesAfter(int revision, {int limit = 100}) async {
+    reads++;
+    return [];
+  }
+
+  @override
+  Future<CloudTitle> write(CloudTitle title) =>
+      throw StateError('Unexpected upload');
+}
+
 void main() {
+  testWidgets(
+    'real session host isolates the guest and shows consent and manual sync',
+    (tester) async {
+      final accounts = _Accounts();
+      addTearDown(accounts.events.close);
+      const owner = 'test-member';
+      final cloud = _EmptyCloud(owner);
+      Future<void> init() async {}
+      late Directory dir;
+      await tester.runAsync(() async {
+        dir = await Directory.systemTemp.createTemp('session-');
+        Hive.init(dir.path);
+        final guest = HiveLibraryStore(initializeHive: init);
+        await guest.open();
+        await guest.put(
+          WatchlistItem(id: 1, type: 'movie', title: 'Guest only'),
+        );
+        await AccountStore(owner, init).open();
+        await HivePersonalStore(initialize: init).read();
+        await HivePersonalStore(initialize: init, owner: owner).read();
+        await Hive.openBox<String>('appearance_preferences');
+        await Hive.openBox<bool>('browsing_preferences');
+      });
+      addTearDown(() async {
+        await Hive.close();
+        Hive.resetAdapters();
+        await dir.delete(recursive: true);
+      });
+      final performance = AppPerformance();
+      final transport = TmdbTransport(
+        credential: () async => 'fixture',
+        performance: performance,
+        client: MockClient(TmdbFixture().respond),
+      );
+      addTearDown(transport.close);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(375, 820);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        LibrarySession(
+          accounts: accounts,
+          cloud: (_) => cloud,
+          catalogue: CatalogueRepository(transport),
+          performance: performance,
+          startupWatch: Stopwatch()..start(),
+          initializeHive: init,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.binding.handlePushRoute('/library/watchlist');
+      await tester.pumpAndSettle();
+      WatchlistProvider library() => tester
+          .element(find.text('My Library').last)
+          .read<WatchlistProvider>();
+      expect(library().items.single.title, 'Guest only');
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      await accounts.login(owner, 'password');
+      await tester.pumpAndSettle();
+      expect(find.text('Merge library'), findsOneWidget);
+      expect(find.text('Keep separate'), findsOneWidget);
+      expect(library().items, isEmpty);
+      final reads = cloud.reads;
+      await tester.tap(find.text('Synced'));
+      await tester.pumpAndSettle();
+      expect(cloud.reads, greaterThan(reads));
+      await accounts.logout();
+      await tester.pumpAndSettle();
+      expect(library().items.single.title, 'Guest only');
+      expect(find.text('Synced'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   test('missing or unsafe configuration leaves guest mode available', () async {
     for (final key in ['', 'sb_secret_not_for_clients']) {
       expect(

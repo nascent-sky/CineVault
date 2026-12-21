@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
-import 'app/application.dart';
+import 'app/library_session.dart';
+import 'cloud/cloud_library.dart';
 import 'cloud/accounts.dart';
 import 'ui/device_key.dart';
 import 'ui/design_system.dart' show cineTheme;
@@ -10,10 +12,6 @@ import 'core/material.dart';
 import 'core/network/tmdb_transport.dart';
 import 'core/network/catalogue_cache.dart';
 import 'core/performance.dart';
-import 'library/hive_library_store.dart';
-import 'library/library_repository.dart';
-import 'library/personal_library.dart';
-import 'providers/watchlist_provider.dart';
 
 Future<void> main() async {
   final startup = Stopwatch()..start();
@@ -42,18 +40,13 @@ Future<void> main() async {
       ),
     ),
   );
-  final watchlist = WatchlistProvider(
-    LibraryRepository(HiveLibraryStore(initializeHive: initializeHive)),
-    performance,
-  );
-  final app = CineVaultApp(
+  final app = LibrarySession(
+    cloud: (owner) => SupabaseLibrary(Supabase.instance.client, owner),
     accounts: await initializeAccounts(),
     catalogue: catalogue,
-    watchlist: watchlist,
     performance: performance,
     startupWatch: startup,
     initializeHive: initializeHive,
-    personal: PersonalLibrary(HivePersonalStore(initialize: initializeHive)),
   );
   if (DeviceKey.enabled && !await DeviceKey.load()) {
     runApp(
