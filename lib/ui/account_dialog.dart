@@ -6,9 +6,9 @@ import '../core/material.dart';
 import 'design_system.dart';
 
 class AccountButton extends StatelessWidget {
-  const AccountButton({required this.accounts, super.key});
+  const AccountButton({required this.accounts, this.onClosed, super.key});
   final Accounts accounts;
-
+  final VoidCallback? onClosed;
   @override
   Widget build(BuildContext context) => StreamBuilder<Member?>(
     stream: accounts.changes,
@@ -18,7 +18,7 @@ class AccountButton extends StatelessWidget {
       onPressed: () => showDialog<void>(
         context: context,
         builder: (_) => _AccountDialog(accounts),
-      ),
+      ).then((_) => onClosed?.call()),
     ),
   );
 }
@@ -303,7 +303,7 @@ class _MemberPanelState extends State<_MemberPanel> {
   );
 }
 
-const _icons = {
+const avatarIcons = {
   Avatar.film: Icons.movie_outlined,
   Avatar.ticket: Icons.local_movies_outlined,
   Avatar.star: Icons.star_rounded,
@@ -326,6 +326,8 @@ class _ProfileEditorState extends State<_ProfileEditor> {
   late final name = TextEditingController(text: widget.initial?.displayName);
   late final bio = TextEditingController(text: widget.initial?.biography);
   late Avatar avatar = widget.initial?.avatar ?? Avatar.film;
+  late bool public = widget.initial?.publicVisible ?? false;
+  late bool shelves = widget.initial?.libraryVisible ?? false;
   late bool visible = widget.initial?.membersVisible ?? false;
   late int? revision = widget.initial?.revision;
   bool busy = false;
@@ -364,6 +366,8 @@ class _ProfileEditorState extends State<_ProfileEditor> {
           avatar: avatar,
           biography: bio.text.trim(),
           membersVisible: visible,
+          publicVisible: public,
+          libraryVisible: shelves,
           revision: revision,
         ),
       );
@@ -402,7 +406,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
               radius: 32,
               backgroundColor: context.cine.accent,
               child: Icon(
-                _icons[avatar],
+                avatarIcons[avatar],
                 color: context.cine.onAccent,
                 size: 34,
               ),
@@ -424,7 +428,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
                             avatar = item;
                             saved = false;
                           }),
-                    icon: Icon(_icons[item]),
+                    icon: Icon(avatarIcons[item]),
                   ),
               ],
             ),
@@ -457,17 +461,51 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         contentPadding: EdgeInsets.zero,
         title: const Text('Share profile with members'),
         subtitle: const Text(
-          'Members can see your profile. Your email and viewing library stay private.',
+          'Let signed-in members find you and see your bio and visible connections.',
         ),
         value: visible,
         onChanged: busy
             ? null
             : (v) => setState(() {
                 visible = v;
+                if (!v) {
+                  public = false;
+                  shelves = false;
+                }
                 saved = false;
               }),
       ),
       if (error != null) _Notice(error!, failed: true),
+      if (visible) ...[
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Public profile'),
+          subtitle: const Text(
+            'Also let visitors find and view your profile without signing in.',
+          ),
+          value: public,
+          onChanged: busy
+              ? null
+              : (v) => setState(() {
+                  public = v;
+                  saved = false;
+                }),
+        ),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Share viewing shelves'),
+          subtitle: Text(
+            'Show titles, reactions and counts to ${public ? "everyone" : "members"}. Notes, reviews and ratings stay private.',
+          ),
+          value: shelves,
+          onChanged: busy
+              ? null
+              : (v) => setState(() {
+                  shelves = v;
+                  saved = false;
+                }),
+        ),
+      ],
       if (saved) const _Notice('Profile saved'),
       FilledButton(
         onPressed: busy ? null : save,

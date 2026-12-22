@@ -4,6 +4,20 @@ import '../catalogue/knowledge_models.dart';
 import '../catalogue/people.dart';
 import '../core/performance.dart';
 
+enum CommunityList { followers, following }
+
+class CommunityRoute extends CineRoute {
+  const CommunityRoute(this.username, [this.list]);
+  final String username;
+  final CommunityList? list;
+  @override
+  Uri get uri => Uri(
+    pathSegments: ['', 'community', username, if (list != null) list!.name],
+  );
+  @override
+  PerfArea get area => PerfArea.library;
+}
+
 enum AppTab {
   home('/', PerfArea.home),
   discover('/discover', PerfArea.discoverHub),
@@ -11,6 +25,7 @@ enum AppTab {
   nowPlaying('/discover/now-playing', PerfArea.nowPlaying),
   tv('/discover/tv', PerfArea.tv),
   search('/search', PerfArea.search),
+  community('/community', PerfArea.library),
   watchlist('/library/watchlist', PerfArea.library),
   stats('/library/stats', PerfArea.stats);
 
@@ -237,6 +252,17 @@ CineRoute parseCineRoute(Uri uri) {
     );
   }
   final segments = uri.pathSegments;
+  if (segments.length >= 2 &&
+      segments.first == 'community' &&
+      RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(segments[1])) {
+    if (segments.length == 2) return CommunityRoute(segments[1]);
+    final list = CommunityList.values
+        .where((e) => e.name == segments.last)
+        .firstOrNull;
+    if (segments.length == 3 && list != null) {
+      return CommunityRoute(segments[1], list);
+    }
+  }
   switch (segments) {
     case ['library', 'personal']:
       return const PersonalRoute();

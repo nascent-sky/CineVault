@@ -101,9 +101,11 @@ flutter run -d <android-device-id> --dart-define-from-file=.env
 
 ## Optional accounts on feature/social-library
 
-[Supabase setup and local verification](docs/SUPABASE.md) covers the database migration, email templates and public client settings for Android, Windows and Web. With accounts configured, open **My Library → Sign in** to register, recover a password or edit a profile. Leaving Supabase unconfigured keeps the guest experience.
+[Supabase setup and local verification](docs/SUPABASE.md) covers the database migrations, email templates and public client settings for Android, Windows and Web. With accounts configured, open **My Library → Sign in** to register, recover a password or edit a profile. Leaving Supabase unconfigured keeps the guest experience.
 
 Signed-in movie and TV records sync across devices, including viewing status, reactions, watched dates, ratings, reviews and notes. Hive saves edits offline. Tap the sync indicator in **My Library** to retry immediately. The first sign-in on a device offers **Merge library** or **Keep separate** when guest data exists. Both choices leave the original guest library intact. Diary entries, lists, favorites and TV progress remain local to each account.
+
+In **Community**, search by username or display name, follow people, and explore shared shelves. Open a poster to see details or use its badge to update your own library. Profiles start private. **My profile** lets you share with members, allow public access, and choose whether to include shelves. Notes, ratings, reviews and watched dates stay private.
 
 ## Build and verify
 

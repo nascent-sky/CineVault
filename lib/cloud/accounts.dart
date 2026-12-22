@@ -15,6 +15,8 @@ class Profile {
     this.avatar = Avatar.film,
     this.biography = '',
     this.membersVisible = false,
+    this.publicVisible = false,
+    this.libraryVisible = false,
     this.revision,
   });
 
@@ -22,7 +24,7 @@ class Profile {
   final String displayName;
   final Avatar avatar;
   final String biography;
-  final bool membersVisible;
+  final bool membersVisible, publicVisible, libraryVisible;
   final int? revision;
 
   factory Profile.fromRow(Map<String, dynamic> row) => Profile(
@@ -31,6 +33,8 @@ class Profile {
     avatar: Avatar.values.byName(row['avatar']),
     biography: row['biography'],
     membersVisible: row['members_visible'],
+    publicVisible: row['public_visible'] == true,
+    libraryVisible: row['library_visible'] == true,
     revision: row['revision'],
   );
 
@@ -40,6 +44,8 @@ class Profile {
     'avatar': avatar.name,
     'biography': biography.trim(),
     'members_visible': membersVisible,
+    'public_visible': membersVisible && publicVisible,
+    'library_visible': membersVisible && libraryVisible,
   };
 }
 

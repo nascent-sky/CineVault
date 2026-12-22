@@ -6,6 +6,8 @@ import '../app/navigation_scope.dart';
 import '../app/route_contract.dart';
 import '../core/material.dart';
 import '../providers/appearance.dart';
+import '../cloud/community.dart';
+import 'community.dart';
 import '../providers/browsing_preferences.dart';
 import 'browse.dart';
 import 'design_system.dart';
@@ -48,6 +50,7 @@ class _MainShellState extends State<MainShell> {
                 child: _visited.contains(tab)
                     ? switch (tab) {
                         AppTab.home => const HomePage(),
+                        AppTab.community => const CommunityPage(),
                         AppTab.discover => const DiscoverPage(),
                         AppTab.movies => const MoviesPage(),
                         AppTab.tv => const TvShowsPage(),
@@ -170,6 +173,11 @@ class ResponsiveShell extends StatelessWidget {
 
 typedef _Destination = ({AppTab tab, String label, IconData icon});
 
+const _community = (
+  tab: AppTab.community,
+  label: "Community",
+  icon: Icons.people_alt_rounded,
+);
 const _home = (tab: AppTab.home, label: 'Home', icon: Icons.home_rounded);
 const _discover = (
   tab: AppTab.discover,
@@ -210,6 +218,7 @@ const _stats = (
 
 String _section(AppTab tab) => switch (tab) {
   AppTab.home => 'Home',
+  AppTab.community => 'Community',
   AppTab.discover => 'Discover',
   AppTab.movies => 'Discover / Movies',
   AppTab.tv => 'Discover / TV Shows',
@@ -397,7 +406,12 @@ class _SideBar extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: expanded ? 11 : 8),
                 children: expanded
                     ? [
-                        for (final destination in [_home, _discover, _search])
+                        for (final destination in [
+                          _home,
+                          _discover,
+                          _search,
+                          if (context.read<Community?>() != null) _community,
+                        ])
                           _row(context, destination),
                         const _SideLabel('Catalogue'),
                         for (final destination in [_movies, _tv, _now])
@@ -412,6 +426,7 @@ class _SideBar extends StatelessWidget {
                           _discover,
                           _search,
                           _library,
+                          if (context.read<Community?>() != null) _community,
                         ])
                           _row(context, destination),
                         const Padding(
@@ -555,7 +570,13 @@ class _BottomBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
         child: Row(
           children: [
-            for (final tab in [_home, _discover, _search, _library])
+            for (final tab in [
+              _home,
+              _discover,
+              _search,
+              _library,
+              if (context.read<Community?>() != null) _community,
+            ])
               Expanded(
                 child: _BottomItem(
                   tab: tab,

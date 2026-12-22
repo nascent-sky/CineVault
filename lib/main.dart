@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import 'app/library_session.dart';
 import 'cloud/cloud_library.dart';
 import 'cloud/accounts.dart';
+import 'cloud/community.dart';
 import 'ui/device_key.dart';
 import 'ui/design_system.dart' show cineTheme;
 import 'catalogue/catalogue_repository.dart';
@@ -40,14 +42,21 @@ Future<void> main() async {
       ),
     ),
   );
-  final app = LibrarySession(
+  final accounts = await initializeAccounts();
+  final session = LibrarySession(
     cloud: (owner) => SupabaseLibrary(Supabase.instance.client, owner),
-    accounts: await initializeAccounts(),
+    accounts: accounts,
     catalogue: catalogue,
     performance: performance,
     startupWatch: startup,
     initializeHive: initializeHive,
   );
+  final Widget app = accounts == null
+      ? session
+      : Provider<Community>.value(
+          value: SupabaseCommunity(Supabase.instance.client),
+          child: session,
+        );
   if (DeviceKey.enabled && !await DeviceKey.load()) {
     runApp(
       MaterialApp(

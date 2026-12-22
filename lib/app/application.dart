@@ -19,6 +19,7 @@ import '../providers/browsing_preferences.dart';
 import '../ui/about.dart';
 import '../ui/advanced_discover.dart';
 import '../ui/entities.dart';
+import '../ui/community.dart';
 import '../ui/episodes.dart';
 import '../ui/personal_page.dart';
 import '../ui/people_explorer.dart';
@@ -62,9 +63,9 @@ class _CineVaultAppState extends State<CineVaultApp> {
   late final _initialUri = widget.startInLibrary
       ? const TabRoute(AppTab.watchlist).uri
       : Uri.tryParse(
-          WidgetsBinding.instance.platformDispatcher.defaultRouteName,
-        ) ??
-        Uri(path: '/');
+              WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+            ) ??
+            Uri(path: '/');
   late final _delegate = _CineRouter(
     widget.performance,
     widget.startupWatch,
@@ -290,6 +291,8 @@ class _CineRouter extends RouterDelegate<_Location>
             TabRoute(
               route is PersonalRoute
                   ? AppTab.watchlist
+                  : route is CommunityRoute
+                  ? AppTab.community
                   : route is AdvancedRoute ||
                         route is FeedRoute ||
                         route is PeopleRoute
@@ -581,6 +584,7 @@ class _CineRouter extends RouterDelegate<_Location>
                       final TitleRoute route => entityLabel(route.ref.kind),
                       FilmographyRoute() => 'Filmography',
                       PeopleRoute() => 'People',
+                      final CommunityRoute route => '@${route.username}',
                       final SeasonRoute route =>
                         route.ref.seasonNumber == 0
                             ? 'Specials'
@@ -690,6 +694,7 @@ class _CineRouter extends RouterDelegate<_Location>
       ),
     final AdvancedRoute route => AdvancedDiscoverPage(route: route),
     final PeopleRoute route => PeopleExplorer(route: route),
+    final CommunityRoute route => CommunityPage(route: route),
     final FeedRoute route => DiscoveryPage(
       title: entry.label ?? route.feed.label,
       feed: route.feed,

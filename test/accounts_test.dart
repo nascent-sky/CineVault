@@ -266,10 +266,14 @@ void main() {
       await enter(1, 'Movie fan');
       await enter(2, 'Love documentaries');
       await tap(find.text('Share profile with members'));
+      await tap(find.text('Public profile'));
+      await tap(find.text('Share viewing shelves'));
       await tap(find.text('Save profile'));
       expect(accounts.profile?.username, 'cinefan');
       expect(accounts.profile?.avatar, Avatar.star);
       expect(accounts.profile?.membersVisible, isTrue);
+      expect(accounts.profile?.publicVisible, isTrue);
+      expect(accounts.profile?.libraryVisible, isTrue);
       expect(find.text('Profile saved'), findsOneWidget);
       await tap(find.text('Sign out'));
       expect(accounts.current, isNull);
