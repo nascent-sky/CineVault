@@ -20,6 +20,7 @@ import '../ui/about.dart';
 import '../ui/advanced_discover.dart';
 import '../ui/entities.dart';
 import '../ui/community.dart';
+import '../ui/social_discovery.dart';
 import '../ui/episodes.dart';
 import '../ui/personal_page.dart';
 import '../ui/people_explorer.dart';
@@ -291,7 +292,7 @@ class _CineRouter extends RouterDelegate<_Location>
             TabRoute(
               route is PersonalRoute
                   ? AppTab.watchlist
-                  : route is CommunityRoute
+                  : route is CommunityRoute || route is SocialRoute
                   ? AppTab.community
                   : route is AdvancedRoute ||
                         route is FeedRoute ||
@@ -584,6 +585,7 @@ class _CineRouter extends RouterDelegate<_Location>
                       final TitleRoute route => entityLabel(route.ref.kind),
                       FilmographyRoute() => 'Filmography',
                       PeopleRoute() => 'People',
+                      SocialRoute() => 'Community',
                       final CommunityRoute route => '@${route.username}',
                       final SeasonRoute route =>
                         route.ref.seasonNumber == 0
@@ -695,6 +697,7 @@ class _CineRouter extends RouterDelegate<_Location>
     final AdvancedRoute route => AdvancedDiscoverPage(route: route),
     final PeopleRoute route => PeopleExplorer(route: route),
     final CommunityRoute route => CommunityPage(route: route),
+    final SocialRoute route => SocialDiscoveryPage(route: route),
     final FeedRoute route => DiscoveryPage(
       title: entry.label ?? route.feed.label,
       feed: route.feed,

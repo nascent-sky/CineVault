@@ -4,6 +4,7 @@ import '../catalogue/catalogue_repository.dart';
 import '../catalogue/entity_ref.dart';
 import '../models/media.dart';
 import 'accounts.dart';
+import 'social_discovery.dart';
 
 enum DirectoryMode { discover, followers, following }
 
@@ -72,6 +73,13 @@ abstract interface class Community {
     String search,
   );
   Future<void> setFollowing(String target, bool follow);
+  Future<SocialResults> social(
+    SocialView view,
+    int page, {
+    String? handle,
+    MediaKind? kind,
+    ComparisonShelf shelf = ComparisonShelf.shared,
+  });
 }
 
 class SupabaseCommunity implements Community {
@@ -168,18 +176,44 @@ class SupabaseCommunity implements Community {
         .order('media_type', ascending: true)
         .order('tmdb_id', ascending: true)
         .range(start, start + size);
-    return _page(
-      page,
-      rows,
-      (row) => Media(
-        id: row['tmdb_id'],
-        type: row['media_type'],
-        title: row['title'],
-        posterPath: row['poster'],
-        releaseDate: row['release_year'] == null
-            ? null
-            : DateTime(row['release_year']),
-      ),
+    return _page(page, rows, sharedMedia);
+  }
+
+  @override
+  Future<SocialResults> social(
+    SocialView view,
+    int page, {
+    String? handle,
+    MediaKind? kind,
+    ComparisonShelf shelf = ComparisonShelf.shared,
+  }) async {
+    final owner = viewer;
+    if (owner == null) throw StateError('Sign in to discover shared titles.');
+    final comparing = view == SocialView.compare;
+    final method = switch (view) {
+      SocialView.activity => 'community_feed',
+      SocialView.picks => 'community_picks',
+      SocialView.compare => 'community_compare',
+    };
+    final result = await client.rpc(
+      method,
+      params: {
+        'start_at': (page - 1) * size,
+        'batch': size + 1,
+        'kind': kind?.name,
+        if (comparing) 'handle': handle,
+        if (comparing) 'shelf': shelf.name,
+      },
+    );
+    requireOwner(client, owner);
+    final List rows = comparing
+        ? (result == null ? [] : result['titles'])
+        : result;
+    return (
+      page: _page(page, rows, SocialTitle.fromRow),
+      comparison: comparing && result != null
+          ? TasteComparison.fromRow(result['summary'])
+          : null,
     );
   }
 

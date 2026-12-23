@@ -118,6 +118,7 @@ class AccountStore implements LibraryStore {
 
   Future<void> _edit(String key, _Row? local) async {
     final row = _read(key)..['local'] = local;
+    if (row['guestStatus'] != local?['status']) row.remove('guestStatus');
     await _box.put(key, jsonEncode(row));
     _index(key, row);
     onEdit?.call();
@@ -133,6 +134,11 @@ class AccountStore implements LibraryStore {
       final merged = existing == null ? guest : _merge(null, guest, existing);
       if (_equal(existing, merged)) continue;
       row['local'] = merged;
+      // Keep import provenance across retries and rebases, but never silence
+      // a pending reaction that the member made independently of this copy.
+      if (merged['status'] != existing?['status']) {
+        row['guestStatus'] = merged['status'];
+      }
       // Copying a guest-only title is an explicit add, even if the first
       // download later reveals a historical deletion for this same ID.
       if (row['revision'] == null && existing == null) row['copy'] = true;
@@ -176,7 +182,11 @@ class AccountStore implements LibraryStore {
           : WatchStatus.tryParse(outgoing['status'])!,
       details: outgoing == null
           ? const {}
-          : ({...outgoing}
+          : ({
+                ...outgoing,
+                if (row['guestStatus'] == outgoing['status'])
+                  'guestImport': true,
+              }
               ..remove('status')
               ..remove('type')
               ..remove('id')),
@@ -228,6 +238,10 @@ class AccountStore implements LibraryStore {
       updates[key] = {
         'revision': title.revision,
         'base': remote,
+        if (next != null &&
+            row['guestStatus'] == next['status'] &&
+            remote?['status'] != next['status'])
+          'guestStatus': row['guestStatus'],
         'local': next,
       };
       if (!_equal(next, local)) {

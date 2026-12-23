@@ -4,7 +4,7 @@ These instructions apply to `feature/social-library`. The published v1.0.0 binar
 
 ## Set up a project
 
-1. Use a Supabase project with email and password sign-in enabled and public schema access through the Data API. Apply [the account migration](../supabase/migrations/20261221000100_social_library.sql) and then [the Community migration](../supabase/migrations/20261222000100_community.sql) once each in the SQL editor as the database owner. For an existing Phase 11.1 or 11.2 database apply only the second migration. It uses the standard Supabase Auth roles and enables the pg_trgm extension for indexed name and title searches. Review existing tables before applying it to a shared project.
+1. Use a Supabase project with email and password sign-in enabled and public schema access through the Data API. Apply [the account migration](../supabase/migrations/20261221000100_social_library.sql), [the Community migration](../supabase/migrations/20261222000100_community.sql) and [the Social Discovery migration](../supabase/migrations/20261223000100_social_discovery.sql) in that order, once each in the SQL editor as the database owner. Apply only the missing migrations on an existing project. Phase 11.3 databases need just the third migration. The Community migration uses the standard Supabase Auth roles and enables the pg_trgm extension for indexed name and title searches. Review existing tables before applying it to a shared project.
 2. Enable email confirmation and configure delivery to your intended users. In the **Confirm signup** and **Reset password** email templates, include the code `{{ .Token }}` in the message body. For example, use `<p>Your CineVault confirmation code is {{ .Token }}</p>` and `<p>Your CineVault password reset code is {{ .Token }}</p>` respectively. Keep the templates distinct. CineVault accepts codes in the app on all three platforms. It does not consume authentication links or change existing title deep links. Turning confirmation off signs new users in immediately.
 3. Copy [.env.example](../.env.example) to the ignored `.env` if you have no local configuration yet. Keep your existing TMDB setting. Add the project HTTPS origin and **publishable** key.
 
@@ -37,12 +37,28 @@ All Dart defines are client-visible. Never use a database password, JWT signing 
 - The migration backfills a read-only projection of marked titles and maintains it in the same transaction as each library change. Only owner ID, media type, TMDB ID, title, poster path, release year and status enter this projection. Notes, reviews, ratings, viewing dates, deleted rows and unmarked titles are excluded. Follower and following lists and counts include only connections where the reader can see both profiles. Following someone never unlocks a private library.
 - **Copy profile link** uses the current web app address with a route such as `/#/community/film_fan`. For native builds, set `--dart-define=CINEVAULT_WEB_URL=https://your-web-host/` to a Web build of this branch using the same Supabase project. The default is `https://cinevault-explore.netlify.app/`. The published v1.0.0 site does not yet support Community links. Members-only profiles require a signed-in session.
 
+## Social Discovery
+
+Signed-in members can open **Friends’ activity** and **For you** in Community. Follow a profile that shares its viewing shelves to see its recommendations and new activity. The database reads the viewer ID from the session and applies the same visibility rules to all three views.
+
+- **Friends’ activity** shows the most recent synced reaction per person and title over 90 days. Tap the name for the profile or the poster for the title. Logging a new reaction replaces the old one. Removing a title or moving it to Want to Watch removes its activity. Existing rows, guest copies, private edits and sync retries do not create new activity. Activity uses server time and never exposes diary dates.
+- **For you** groups votes by media type and TMDB ID. Each person contributes one vote for a Like or Love. The number of Loves breaks ties. Each card links to one supporter. Synced watches and pending local watches are excluded. Want to Watch titles remain eligible.
+- **Compare libraries** on another member’s profile compares your synced titles with their visible titles. You do not have to publish your own library. Both watched, Common favorites, Only you and Only them use the selected media filter. Here a favorite means a Liked It or Loved It reaction. The separate device-only favorites list stays private. Each title contributes one watch point and at most one favorite point. Divide the number of points both people have in common by the number held by either person, counting each distinct point once. For instance, four common watches out of eight distinct watches and two common favorites out of seven distinct favorites give 6/15 or 40%. Two empty shelves have no score.
+
+### Native verification
+
+These screenshots use disposable local accounts. The Windows [activity feed](screenshots/phase114/windows-activity.png) and [recommendations](screenshots/phase114/windows-recommendations.png) show the initial libraries. After Quick Log marked *Interstellar* watched on Windows, Android showed the additional shared title in the [comparison](screenshots/phase114/android-comparison.png) and removed it from [recommendations](screenshots/phase114/android-recommendations.png).
+
 ## Sync and guest import
 
 - On the first sign-in for each account on a device, **My Library** offers to copy existing guest data. **Keep separate** skips the copy. Guest data is never deleted. When copying, movie and TV IDs are distinct. Duplicate titles keep the strongest reaction, fill missing metadata, prefer existing account ratings and retain distinct notes and reviews. The diary, favorites, custom lists, viewing history and episode progress are copied to local account storage only.
 - Signed-in title edits commit to Hive alongside their last server version. Changes to one title share one pending entry. The app checks on sign-in, edits, resume and every 45 seconds while active. A failed attempt retries after 3 seconds with exponential backoff up to 96 seconds. Tap the status in **My Library** to sync immediately. Keep the app open until it shows **Synced** before switching devices. Uninstalling or clearing app storage can discard unsent edits.
 - The worker pulls pages of 100, then sends conditional writes. A stale revision triggers a fresh read and a three-way merge. Independent field edits survive, including cleared ratings and dates. Concurrent changes to the same scalar use the last successful rebased write. Distinct simultaneous notes or reviews are joined as paragraphs. A deletion beats a stale edit. Adding the title again after observing a deletion restores it.
 - Backup formats are unchanged. Export includes the active library only, without credentials, queues or sync markers. JSON imports into a signed-in library queue newly added viewing records for upload. CSV remains an export format.
+
+## Chrome widget verification
+
+On Windows run `.\tool\test_community_chrome.ps1` after `flutter pub get`. Affected Flutter SDKs convert the local CanvasKit URL to a Windows filesystem path before checking its URL prefix, so the test iframe cannot start. The script serves CanvasKit using the URL path in a build-local copy of Flutter tools. It leaves the installed SDK unchanged. Other platforms can run `flutter test --platform chrome test/community_test.dart`.
 
 ## Local verification
 
@@ -57,10 +73,11 @@ docker @dc up -d
 curl.exe --retry 12 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:49321/auth/v1/health
 Get-Content supabase/migrations/20261221000100_social_library.sql -Raw | docker @dc exec -T db psql -U postgres -v ON_ERROR_STOP=1
 Get-Content supabase/migrations/20261222000100_community.sql -Raw | docker @dc exec -T db psql -U postgres -v ON_ERROR_STOP=1
+Get-Content supabase/migrations/20261223000100_social_discovery.sql -Raw | docker @dc exec -T db psql -U postgres -v ON_ERROR_STOP=1
 docker @dc exec -T db psql -U postgres -c "notify pgrst, 'reload schema';"
 flutter test --no-pub test/local_supabase.dart
 docker @dc down
 Remove-Item Env:CINEVAULT_TEST_SECRET
 ```
 
-The opt-in test uses real email codes, two accounts, session restoration after SDK restart, direct cross-account API requests, profile visibility, optimistic concurrency and deletion markers. Two independent clients with separate Hive files also test guest decisions, offline restart, automatic retry, a forced revision conflict, deletion and re-addition, and switching accounts with a pending deletion. Community checks cover private, member and anonymous requests, user lookup, follow permissions, profile links, page boundaries, shelf filters, and counts after Hive sync, reaction changes and deletions. The headless runner simulates secure token storage. It does not require hosted project credentials.
+The opt-in test uses real email codes, three accounts, session restoration after SDK restart, direct cross-account API requests, profile visibility, optimistic concurrency and deletion markers. Two independent clients with separate Hive files also test guest decisions, offline restart, automatic retry, a forced revision conflict, deletion and re-addition, and switching accounts with a pending deletion. Community checks cover private, member and anonymous requests, user lookup, follow permissions, profile links, page boundaries, shelf filters, and counts after Hive sync, reaction changes and deletions. Social Discovery checks include import suppression across restarts, retry timestamps, reaction changes, deletions, privacy changes, distinct votes and compatibility scores. The headless runner simulates secure token storage. It does not require hosted project credentials.

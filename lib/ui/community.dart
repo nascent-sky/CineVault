@@ -8,6 +8,7 @@ import '../catalogue/entity_ref.dart';
 import '../catalogue/paged_controller.dart';
 import '../cloud/accounts.dart';
 import '../cloud/community.dart';
+import '../cloud/social_discovery.dart';
 import '../core/material.dart';
 import '../models/media.dart';
 import 'account_dialog.dart';
@@ -223,6 +224,28 @@ class _DirectoryState extends State<_Directory> {
               style: TextStyle(color: context.cine.muted),
             ),
           if (member == null) ...[
+            if (widget.repo.viewer != null) ...[
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    icon: const Icon(Icons.dynamic_feed_rounded),
+                    label: const Text('Friends’ activity'),
+                    onPressed: () => CineNavigation.of(context)
+                        .open(context, const SocialRoute(SocialView.activity)),
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.auto_awesome_outlined),
+                    label: const Text('For you'),
+                    onPressed: () =>
+                        CineNavigation.of(context)
+                            .open(context, const SocialRoute(SocialView.picks)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+            ],
             const Text('Find people by name and explore their shelves.'),
             const SizedBox(height: 12),
             Wrap(
@@ -583,6 +606,18 @@ class _ProfileState extends State<_Profile> {
                               : Icons.person_add_alt_1,
                         ),
                         label: Text(person.followed ? 'Unfollow' : 'Follow'),
+                      ),
+                    if (!mine && visible && widget.repo.viewer != null)
+                      OutlinedButton.icon(
+                        onPressed: () => CineNavigation.of(context).open(
+                          context,
+                          SocialRoute(
+                            SocialView.compare,
+                            handle: person.username,
+                          ),
+                        ),
+                        icon: const Icon(Icons.compare_arrows_rounded),
+                        label: const Text('Compare libraries'),
                       ),
                     if (accounts != null && widget.repo.viewer == null)
                       AccountButton(accounts: accounts),

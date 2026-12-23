@@ -3,6 +3,18 @@ import '../catalogue/entity_ref.dart';
 import '../catalogue/knowledge_models.dart';
 import '../catalogue/people.dart';
 import '../core/performance.dart';
+import '../cloud/social_discovery.dart';
+
+class SocialRoute extends CineRoute {
+  const SocialRoute(this.view, {this.handle});
+  final SocialView view;
+  final String? handle;
+  @override
+  Uri get uri =>
+      Uri(pathSegments: ['', 'community', handle ?? 'feed', view.name]);
+  @override
+  PerfArea get area => PerfArea.library;
+}
 
 enum CommunityList { followers, following }
 
@@ -256,6 +268,19 @@ CineRoute parseCineRoute(Uri uri) {
       segments.first == 'community' &&
       RegExp(r'^[a-z0-9_]{3,24}$').hasMatch(segments[1])) {
     if (segments.length == 2) return CommunityRoute(segments[1]);
+    if (segments.length == 3) {
+      if (segments.last == 'compare') {
+        return SocialRoute(SocialView.compare, handle: segments[1]);
+      }
+      if (segments[1] == 'feed') {
+        if (segments.last == 'activity') {
+          return const SocialRoute(SocialView.activity);
+        }
+        if (segments.last == 'picks') {
+          return const SocialRoute(SocialView.picks);
+        }
+      }
+    }
     final list = CommunityList.values
         .where((e) => e.name == segments.last)
         .firstOrNull;

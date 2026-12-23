@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'support/live_sync.dart';
 import 'support/live_community.dart';
+import 'support/live_discovery.dart';
 
 import 'package:cinevault/catalogue/entity_ref.dart';
 import 'package:cinevault/cloud/accounts.dart';
@@ -215,6 +216,20 @@ void main() {
       await accounts.logout();
       await accounts.login(email, '${password}New');
       await verifyCommunity(instance.client, other, endpoint, id);
+      final third = SupabaseClient(
+        endpoint,
+        clientKey,
+        authOptions: const AuthClientOptions(
+          authFlowType: AuthFlowType.implicit,
+        ),
+      );
+      addTearDown(third.dispose);
+      final c = SupabaseAccounts(third);
+      final thirdEmail = 'c$id@example.org';
+      await c.register(thirdEmail, password);
+      await c.confirm(thirdEmail, await emailCode(thirdEmail, 'confirm'));
+      await verifyDiscovery(instance.client, other, third, id);
+      await c.logout();
       await accounts.logout();
       await b.logout();
     },

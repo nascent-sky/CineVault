@@ -3,6 +3,7 @@ import 'package:cinevault/app/route_contract.dart';
 import 'package:cinevault/catalogue/catalogue_repository.dart';
 import 'package:cinevault/catalogue/entity_ref.dart';
 import 'package:cinevault/cloud/community.dart';
+import 'package:cinevault/cloud/social_discovery.dart';
 import 'package:cinevault/core/material.dart';
 import 'package:cinevault/core/network/tmdb_transport.dart';
 import 'package:cinevault/core/performance.dart';
@@ -12,6 +13,7 @@ import 'package:cinevault/models/watchlist_item.dart';
 import 'package:cinevault/providers/watchlist_provider.dart';
 import 'package:cinevault/ui/viewing_status.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' show Response;
 import 'package:http/testing.dart';
@@ -24,6 +26,45 @@ class _Community implements Community {
   String get viewer => 'visitor';
   @override
   int connectionVersion = 0;
+  @override
+  Future<SocialResults> social(
+    SocialView view,
+    int page, {
+    String? handle,
+    MediaKind? kind,
+    ComparisonShelf shelf = ComparisonShelf.shared,
+  }) async {
+    final title = SocialTitle.fromRow({
+      'tmdb_id': 27205,
+      'media_type': 'movie',
+      'title': 'Inception',
+      'username': 'ada',
+      'display_name': 'Ada Lovelace',
+      'status': 'lovedIt',
+      'loves': 1,
+      'likes': 1,
+      if (view == SocialView.activity) 'reacted_at': '2026-12-23T00:00:00Z',
+    });
+    return (
+      page: CataloguePage(
+        items: [title],
+        page: page,
+        totalResults: 1,
+        totalPages: 1,
+      ),
+      comparison: view == SocialView.compare
+          ? const TasteComparison(
+              shared: 2,
+              watched: 4,
+              favorites: 1,
+              favoriteUnion: 2,
+              mineOnly: 1,
+              theirsOnly: 1,
+            )
+          : null,
+    );
+  }
+
   bool followed = false;
   String term = '';
   Shelf? lastShelf;
@@ -95,6 +136,31 @@ class _Community implements Community {
 }
 
 void main() {
+  test('social links restore their destinations and comparison handle', () {
+    for (final view in SocialView.values) {
+      final handle = view == SocialView.compare ? 'film_fan' : null;
+      final link = SocialRoute(view, handle: handle).uri;
+      final parsed = parseCineRoute(link) as SocialRoute;
+      expect((parsed.view, parsed.handle), (view, handle));
+    }
+  });
+
+  test('taste match distinguishes empty, disjoint and identical libraries', () {
+    int? score(int shared, int union, int favorites, int favUnion) =>
+        TasteComparison(
+          watched: union,
+          shared: shared,
+          favorites: favorites,
+          favoriteUnion: favUnion,
+          mineOnly: union - shared,
+          theirsOnly: 0,
+        ).score;
+    expect(score(0, 0, 0, 0), isNull);
+    expect(score(0, 2, 0, 1), 0);
+    expect(score(3, 3, 2, 2), 100);
+    expect(score(3, 3, 1, 2), 80);
+  });
+
   test('profile and connection links round trip', () {
     for (final list in [null, ...CommunityList.values]) {
       final route = CommunityRoute('film_fan', list);
@@ -137,6 +203,28 @@ void main() {
         );
         addTearDown(watchlist.dispose);
         addTearDown(transport.close);
+        // Chrome's widget-test iframe has no browser-managed Flutter history.
+        // Replay the exact route information that the app sent to the engine.
+        final history = <RouteInformation>[];
+        if (kIsWeb) {
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.navigation,
+            (call) async {
+              if (call.method == 'routeInformationUpdated') {
+                final args = call.arguments as Map;
+                final entry = RouteInformation(
+                  uri: Uri.parse(args['uri']),
+                  state: args['state'],
+                );
+                if (args['replace'] == true && history.isNotEmpty) {
+                  history.removeLast();
+                }
+                history.add(entry);
+              }
+              return null;
+            },
+          );
+        }
         String? copied;
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           SystemChannels.platform,
@@ -167,11 +255,44 @@ void main() {
         }
 
         Future<void> back() async {
-          await tester.binding.handlePopRoute();
+          if (kIsWeb) {
+            history.removeLast();
+            final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+            await (app.routeInformationProvider!
+                    as PlatformRouteInformationProvider)
+                .didPushRouteInformation(history.last);
+          } else {
+            await tester.binding.handlePopRoute();
+          }
           await tester.pumpAndSettle();
         }
 
         await tap(find.byIcon(Icons.people_alt_rounded).first);
+        await tap(find.text('Friends’ activity'));
+        expect(find.text('Inception'), findsOneWidget);
+        await tap(find.byType(StatusPoster).first);
+        expect(
+          find.byTooltip('Viewing status for Inception · Unmarked'),
+          findsOneWidget,
+        );
+        await back();
+        await tap(find.text('@ada').last);
+        await tap(find.text('Compare libraries'));
+        expect(find.text('50% taste match'), findsOneWidget);
+        await tap(find.text('Common favorites · 1'));
+        await tap(find.text('TV shows'));
+        await back();
+        await back();
+        await back();
+        await tap(find.text('For you'));
+        expect(find.text('1 loved · 1 liked'), findsOneWidget);
+        await watchlist.setStatus(_Community.movie, WatchStatus.watched);
+        await tester.pumpAndSettle();
+        expect(find.byType(StatusPoster), findsNothing);
+        await watchlist.setStatus(_Community.movie, WatchStatus.unmarked);
+        await tester.pumpAndSettle();
+        expect(find.byType(StatusPoster), findsOneWidget);
+        await back();
         await tester.enterText(find.byType(TextField), 'ada');
         await tester.pump(const Duration(milliseconds: 350));
         await tester.pumpAndSettle();
