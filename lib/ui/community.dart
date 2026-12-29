@@ -15,6 +15,7 @@ import 'account_dialog.dart';
 import 'artwork.dart';
 import 'catalogue_widgets.dart';
 import 'design_system.dart';
+import 'community_safety.dart';
 
 class CommunityPage extends StatefulWidget {
   const CommunityPage({this.route, super.key});
@@ -26,25 +27,22 @@ class CommunityPage extends StatefulWidget {
 class _CommunityPageState extends State<CommunityPage> {
   late final repo = context.read<Community?>();
   late Future<CommunityMember?>? profile = load();
-  late int version = repo?.connectionVersion ?? 0;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.route != null) repo?.changes.addListener(reload);
+  }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (widget.route != null &&
-        repo != null &&
-        ModalRoute.isCurrentOf(context) == true &&
-        version != repo!.connectionVersion) {
-      version = repo!.connectionVersion;
-      profile = load();
-    }
+  void dispose() {
+    if (widget.route != null) repo?.changes.removeListener(reload);
+    super.dispose();
   }
 
   Future<CommunityMember?>? load() => repo?.member(widget.route!.username);
   void reload() {
     if (!mounted) return;
     setState(() {
-      version = repo!.connectionVersion;
       profile = load();
     });
   }
@@ -81,14 +79,14 @@ class _CommunityPageState extends State<CommunityPage> {
     return FutureBuilder<CommunityMember?>(
       future: profile,
       builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final member = snapshot.data;
         if (snapshot.hasError) {
           return notice('Could not load this profile.', retry: reload);
         }
         if (member == null) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
           return notice(
             'This profile is private or unavailable.',
             retry: reload,
@@ -133,6 +131,7 @@ class _DirectoryState extends State<_Directory> {
   @override
   void initState() {
     super.initState();
+    widget.repo.changes.addListener(refresh);
     loadAccount();
     load();
   }
@@ -177,6 +176,7 @@ class _DirectoryState extends State<_Directory> {
 
   @override
   void dispose() {
+    widget.repo.changes.removeListener(refresh);
     pages.dispose();
     super.dispose();
   }
@@ -211,6 +211,14 @@ class _DirectoryState extends State<_Directory> {
                   ),
                 ),
               ),
+              if (member == null)
+                IconButton(
+                  tooltip: 'Settings',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => CineNavigation.of(
+                    context,
+                  ).open(context, const SettingsRoute(SettingsView.settings)),
+                ),
               IconButton(
                 tooltip: 'Refresh profiles',
                 onPressed: refresh,
@@ -494,7 +502,6 @@ class _ProfileState extends State<_Profile> {
     try {
       final person = widget.person;
       await widget.repo.setFollowing(person.key, !person.followed);
-      if (mounted) widget.reload();
     } catch (_) {
       notice(
         'Could not update following. Save a profile first and check your connection.',
@@ -559,6 +566,14 @@ class _ProfileState extends State<_Profile> {
                   style: TextStyle(color: context.cine.muted),
                 ),
               ),
+              if (!mine &&
+                  widget.repo.viewer != null &&
+                  widget.repo.safety != null)
+                SafetyMenu(
+                  person: person,
+                  safety: widget.repo.safety!,
+                  titles: () => pages.state.items,
+                ),
               if (person.shared)
                 IconButton(
                   tooltip: 'Copy profile link',

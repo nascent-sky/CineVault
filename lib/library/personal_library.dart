@@ -8,6 +8,7 @@ import 'package:hive/hive.dart';
 import '../app/route_contract.dart';
 import '../catalogue/knowledge_models.dart';
 import 'personal_models.dart';
+import 'account_cleanup.dart';
 import 'personal_replica.dart';
 import 'replica_merge.dart';
 
@@ -23,6 +24,11 @@ class HivePersonalStore implements PersonalStore {
   final String? owner;
   final Future<void> Function() initialize;
   Future<Box<String>>? _opening;
+  Future<void> erase() async {
+    if (owner == null) throw StateError('Cannot erase the guest library');
+    await initialize();
+    await eraseAccountBox(_hive, 'cinevault_personal_v1_$owner');
+  }
 
   Future<Box<String>> _open() async {
     await initialize();
@@ -70,7 +76,26 @@ class PersonalLibrary extends ChangeNotifier {
   Future<void>? _opening;
   Future<void> _tail = Future.value();
 
-  Future<void> initialize() => ready ? Future.value() : _opening ??= _open();
+  bool _erased = false;
+  Future<void> eraseAccount() async {
+    final storage = store;
+    if (storage is! HivePersonalStore || owner == null) {
+      throw StateError('No account');
+    }
+    _erased = true;
+    await _tail;
+    await _opening;
+    state = PersonalState();
+    ready = false;
+    _replica = null;
+    await storage.erase();
+  }
+
+  Future<void> initialize() => _erased
+      ? Future.error(StateError('Deleted library'))
+      : ready
+      ? Future.value()
+      : _opening ??= _open();
 
   Future<void> _open() async {
     try {

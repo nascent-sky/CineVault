@@ -5,6 +5,7 @@ import 'package:hive/hive.dart';
 
 import '../catalogue/entity_ref.dart';
 import '../library/library_repository.dart';
+import '../library/account_cleanup.dart';
 import '../library/personal_models.dart';
 import '../library/replica_merge.dart';
 import '../models/watchlist_item.dart';
@@ -24,6 +25,14 @@ class AccountStore implements LibraryStore {
   final HiveInterface _hive;
   late Box<String> _box;
   final _pending = <String>{};
+  bool _erased = false;
+  Future<void> erase() async {
+    _erased = true;
+    _pending.clear();
+    await initialize();
+    await eraseAccountBox(_hive, 'cinevault_viewing_$owner');
+  }
+
   VoidCallback? onEdit;
 
   List<String> get pending => _pending.toList();
@@ -47,6 +56,7 @@ class AccountStore implements LibraryStore {
   @override
   Future<LibrarySnapshot> open() async {
     await initialize();
+    if (_erased) throw StateError('Deleted library');
     _box = await _hive.openBox<String>('cinevault_viewing_$owner');
     final items = <WatchlistItem>[];
     final achievements = <String>{};

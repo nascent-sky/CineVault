@@ -107,6 +107,8 @@ Signed-in movie and TV records sync across devices, including viewing status, re
 
 In **Community**, search by username or display name, follow people, and explore shared shelves. Open a poster to see details or use its badge to update your own library. Profiles start private. **My profile** lets you share with members, allow public access, and choose whether to include shelves. Notes, ratings, reviews and watched dates stay private.
 
+Open **Community → Settings** to manage profile visibility, shelf access and activity sharing. Report a profile or shared title from its menu, block a member, or manage blocked accounts in Settings. Settings also includes community guidelines, terms, privacy and permanent account deletion. The Web deletion page is available at `/delete-account` on deployments of this branch.
+
 Signed-in members can browse **Friends’ activity**, find unwatched picks under **For you**, or choose **Compare libraries** on a shared profile to explore overlap, favorites and differences. [Social Discovery setup and scoring](docs/SUPABASE.md#social-discovery) explains how visibility, recommendations and taste matches work.
 
 ## Build and verify

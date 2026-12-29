@@ -78,6 +78,14 @@ class LibraryRepository implements ViewingStatuses {
     return next;
   }
 
+  Future<void> eraseAccount(Future<void> Function() erase) =>
+      _serialize(() async {
+        ready = false;
+        _items.clear();
+        _achievements.clear();
+        await erase();
+      });
+
   Future<void> initialize() => _serialize(() async {
     if (!ready) {
       final snapshot = await _store.open();

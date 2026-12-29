@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'support/live_sync.dart';
+import 'support/live_safety.dart';
 import 'support/live_community.dart';
 import 'support/live_discovery.dart';
 
@@ -229,11 +230,19 @@ void main() {
       await c.register(thirdEmail, password);
       await c.confirm(thirdEmail, await emailCode(thirdEmail, 'confirm'));
       await verifyDiscovery(instance.client, other, third, id);
+      await verifySafety(
+        instance.client,
+        other,
+        third,
+        endpoint,
+        clientKey,
+        password,
+        id,
+      );
       await c.logout();
       await accounts.logout();
-      await b.logout();
     },
-    timeout: const Timeout(Duration(minutes: 2)),
+    timeout: const Timeout(Duration(minutes: 4)),
   );
 }
 

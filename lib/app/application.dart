@@ -17,6 +17,7 @@ import '../providers/watchlist_provider.dart';
 import '../providers/appearance.dart';
 import '../providers/browsing_preferences.dart';
 import '../ui/about.dart';
+import '../ui/settings.dart';
 import '../ui/advanced_discover.dart';
 import '../ui/entities.dart';
 import '../ui/community.dart';
@@ -61,7 +62,15 @@ class _CineVaultAppState extends State<CineVaultApp> {
   final _backDispatcher = RootBackButtonDispatcher();
   final _light = cineTheme(Brightness.light);
   final _dark = cineTheme();
-  late final _initialUri = widget.startInLibrary
+  // A sign-in normally opens My Library. Retain an explicit deletion link
+  // across the identity change so it never drops the user at a dead end.
+  late final _initialUri =
+      (widget.accounts is SupabaseAccounts &&
+              (widget.accounts as SupabaseAccounts).deleted &&
+              widget.accounts?.current == null) ||
+          (kIsWeb && Uri.base.fragment == '/delete-account')
+      ? const SettingsRoute(SettingsView.deletion).uri
+      : widget.startInLibrary
       ? const TabRoute(AppTab.watchlist).uri
       : Uri.tryParse(
               WidgetsBinding.instance.platformDispatcher.defaultRouteName,
@@ -290,7 +299,7 @@ class _CineRouter extends RouterDelegate<_Location>
           _Entry(
             ++_serial,
             TabRoute(
-              route is PersonalRoute
+              route is PersonalRoute || route is SettingsRoute
                   ? AppTab.watchlist
                   : route is CommunityRoute || route is SocialRoute
                   ? AppTab.community
@@ -586,6 +595,7 @@ class _CineRouter extends RouterDelegate<_Location>
                       FilmographyRoute() => 'Filmography',
                       PeopleRoute() => 'People',
                       SocialRoute() => 'Community',
+                      final SettingsRoute route => route.view.title,
                       final CommunityRoute route => '@${route.username}',
                       final SeasonRoute route =>
                         route.ref.seasonNumber == 0
@@ -721,6 +731,7 @@ class _CineRouter extends RouterDelegate<_Location>
     final EpisodeRoute route => EpisodePage(ref: route.ref),
     final GenreRoute route => GenrePage(ref: route.ref),
     final PersonalRoute route => PersonalPage(view: route.view),
+    final SettingsRoute route => SettingsPage(route.view),
     _ => Scaffold(
       appBar: AppBar(
         title: const Text('Explore'),

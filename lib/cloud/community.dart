@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../catalogue/catalogue_repository.dart';
@@ -54,9 +55,11 @@ class CommunityMember implements CatalogueItem {
 }
 
 abstract interface class Community {
+  CommunitySafety? get safety;
+  void invalidate();
   String? get viewer;
   // Revalidate covered profiles and lists after a connection changes.
-  int get connectionVersion;
+  Listenable get changes;
   Future<CommunityMember?> member(String username);
   Future<CataloguePage<CommunityMember>> people(
     int page,
@@ -86,9 +89,12 @@ class SupabaseCommunity implements Community {
   SupabaseCommunity(this.client);
   final SupabaseClient client;
   static const size = 24;
-  int _connectionVersion = 0;
   @override
-  int get connectionVersion => _connectionVersion;
+  final ValueNotifier<int> changes = ValueNotifier(0);
+  @override
+  void invalidate() => changes.value++;
+  @override
+  late final CommunitySafety safety = CommunitySafety(client, invalidate);
   @override
   String? get viewer => client.auth.currentUser?.id;
 
@@ -231,6 +237,64 @@ class SupabaseCommunity implements Community {
     } else {
       await table.delete().eq('follower', me).eq('target', target);
     }
-    _connectionVersion++;
+    invalidate();
+  }
+}
+
+enum ReportAction { dismiss, restrict, restore }
+
+typedef BlockedMember = ({String id, String handle});
+typedef CommunityReport = ({
+  int id,
+  String handle,
+  String evidence,
+  String reason,
+  bool restricted,
+});
+
+class CommunitySafety {
+  CommunitySafety(this.client, this.invalidate);
+  final SupabaseClient client;
+  final void Function() invalidate;
+  Future<dynamic> _call(String method, [Map<String, dynamic>? params]) async {
+    final owner = client.auth.currentUser!.id;
+    final result = await client.rpc(method, params: params);
+    requireOwner(client, owner);
+    return result;
+  }
+
+  Future<void> block(String id, bool blocked) async {
+    await _call('community_block', {'subject': id, 'blocked': blocked});
+    invalidate();
+  }
+
+  Future<List<BlockedMember>> blocked() async => [
+    for (final row in await _call('community_blocked'))
+      (id: row['target'] as String, handle: row['handle'] as String),
+  ];
+
+  Future<void> report(String id, String reason, {Media? title}) async {
+    await _call('community_report', {
+      'subject': id,
+      'reason': reason.trim(),
+      'kind': title?.type,
+      'title_id': title?.id,
+    });
+  }
+
+  Future<bool> moderator() async => await _call('community_moderator') as bool;
+  Future<List<CommunityReport>> queue() async => [
+    for (final row in await _call('community_reports'))
+      (
+        id: row['id'] as int,
+        handle: row['handle'] as String,
+        evidence: row['evidence'] as String,
+        reason: row['reason'] as String,
+        restricted: row['restricted'] as bool,
+      ),
+  ];
+  Future<void> review(int id, ReportAction action) async {
+    await _call('community_review', {'report_id': id, 'action': action.name});
+    invalidate();
   }
 }

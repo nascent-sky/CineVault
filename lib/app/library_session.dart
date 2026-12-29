@@ -117,6 +117,9 @@ class _ScopeState extends State<_Scope> with WidgetsBindingObserver {
         session.cloud(account.owner),
         watchlist,
         personal,
+        lifecycle: session.accounts is AccountLifecycle
+            ? session.accounts as AccountLifecycle
+            : null,
       );
       watchlist.addListener(_ready);
       WidgetsBinding.instance.addObserver(this);

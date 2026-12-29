@@ -23,7 +23,6 @@ class SocialDiscoveryPage extends StatefulWidget {
 class _SocialDiscoveryState extends State<SocialDiscoveryPage> {
   final pages = PagedController<SocialTitle>();
   late final repo = context.read<Community?>();
-  late int connections = repo?.connectionVersion ?? 0;
   MediaKind? kind;
   ComparisonShelf shelf = ComparisonShelf.shared;
   TasteComparison? summary;
@@ -36,18 +35,19 @@ class _SocialDiscoveryState extends State<SocialDiscoveryPage> {
   @override
   void initState() {
     super.initState();
-    if (repo?.viewer != null) load();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (ModalRoute.isCurrentOf(context) == true &&
-        repo?.viewer != null &&
-        connections != repo!.connectionVersion) {
-      connections = repo!.connectionVersion;
+    if (repo?.viewer != null) {
+      repo?.changes.addListener(refresh);
       load();
     }
+  }
+
+  void refresh() {
+    if (!mounted) return;
+    setState(() {
+      summary = null;
+      hidden = false;
+    });
+    load();
   }
 
   void load() {
@@ -75,6 +75,7 @@ class _SocialDiscoveryState extends State<SocialDiscoveryPage> {
 
   @override
   void dispose() {
+    repo?.changes.removeListener(refresh);
     pages.dispose();
     super.dispose();
   }

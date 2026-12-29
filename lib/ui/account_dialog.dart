@@ -1,7 +1,9 @@
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthException, PostgrestException;
 
 import '../cloud/accounts.dart';
+import '../cloud/community.dart';
 import '../core/material.dart';
 import 'design_system.dart';
 
@@ -327,6 +329,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
   late final bio = TextEditingController(text: widget.initial?.biography);
   late Avatar avatar = widget.initial?.avatar ?? Avatar.film;
   late bool public = widget.initial?.publicVisible ?? false;
+  late bool activity = widget.initial?.activityVisible ?? false;
   late bool shelves = widget.initial?.libraryVisible ?? false;
   late bool visible = widget.initial?.membersVisible ?? false;
   late int? revision = widget.initial?.revision;
@@ -368,10 +371,12 @@ class _ProfileEditorState extends State<_ProfileEditor> {
           membersVisible: visible,
           publicVisible: public,
           libraryVisible: shelves,
+          activityVisible: activity,
           revision: revision,
         ),
       );
       if (!mounted) return;
+      context.read<Community?>()?.invalidate();
       revision = result.revision;
       username.text = result.username;
       saved = true;
@@ -457,6 +462,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
         ),
         const SizedBox(height: 12),
       ],
+      Text('Privacy', style: cineDisplay(context, 21)),
       SwitchListTile.adaptive(
         contentPadding: EdgeInsets.zero,
         title: const Text('Share profile with members'),
@@ -471,6 +477,7 @@ class _ProfileEditorState extends State<_ProfileEditor> {
                 if (!v) {
                   public = false;
                   shelves = false;
+                  activity = false;
                 }
                 saved = false;
               }),
@@ -502,9 +509,25 @@ class _ProfileEditorState extends State<_ProfileEditor> {
               ? null
               : (v) => setState(() {
                   shelves = v;
+                  if (!v) activity = false;
                   saved = false;
                 }),
         ),
+        if (shelves)
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Share activity with followers'),
+            subtitle: const Text(
+              'Show new reactions in feeds and use liked and loved titles for recommendations. Turning this off removes past feed entries.',
+            ),
+            value: activity,
+            onChanged: busy
+                ? null
+                : (value) => setState(() {
+                    activity = value;
+                    saved = false;
+                  }),
+          ),
       ],
       if (saved) const _Notice('Profile saved'),
       FilledButton(

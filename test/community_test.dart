@@ -12,6 +12,8 @@ import 'package:cinevault/models/media.dart';
 import 'package:cinevault/models/watchlist_item.dart';
 import 'package:cinevault/providers/watchlist_provider.dart';
 import 'package:cinevault/ui/viewing_status.dart';
+import 'package:cinevault/ui/community_safety.dart';
+import 'package:cinevault/ui/design_system.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
@@ -23,9 +25,13 @@ import 'support/memory_library_store.dart';
 
 class _Community implements Community {
   @override
+  CommunitySafety? get safety => null;
+  @override
+  void invalidate() => changes.value++;
+  @override
   String get viewer => 'visitor';
   @override
-  int connectionVersion = 0;
+  final ValueNotifier<int> changes = ValueNotifier(0);
   @override
   Future<SocialResults> social(
     SocialView view,
@@ -131,11 +137,68 @@ class _Community implements Community {
   @override
   Future<void> setFollowing(String target, bool follow) async {
     followed = follow;
-    connectionVersion++;
+    invalidate();
+  }
+}
+
+class _Safety extends Fake implements CommunitySafety {
+  String? blockedId;
+  (String, String, Media?)? sent;
+  @override
+  Future<void> report(String id, String reason, {Media? title}) async {
+    sent = (id, reason, title);
+  }
+
+  @override
+  Future<void> block(String id, bool blocked) async {
+    blockedId = blocked ? id : null;
   }
 }
 
 void main() {
+  testWidgets('report a shared title and confirm a block on a narrow screen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(350, 720);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final safety = _Safety();
+    final person = (await _Community().member('ada'))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: cineTheme(Brightness.light),
+        home: Scaffold(
+          body: Center(
+            child: SafetyMenu(
+              person: person,
+              safety: safety,
+              titles: () => [_Community.movie],
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byTooltip('Report or block'));
+    await tap(find.text('Report profile or title'));
+    await tap(find.byType(DropdownButton<Media?>));
+    await tap(find.text('Inception · Movie').last);
+    await tester.enterText(find.byType(TextField), 'Spam');
+    await tester.pumpAndSettle();
+    await tap(find.text('Send report'));
+    expect(safety.sent, ('ada', 'Spam', _Community.movie));
+    await tap(find.byTooltip('Report or block'));
+    await tap(find.text('Block account'));
+    expect(safety.blockedId, isNull);
+    await tap(find.text('Block'));
+    expect(safety.blockedId, 'ada');
+    expect(tester.takeException(), isNull);
+  });
   test('social links restore their destinations and comparison handle', () {
     for (final view in SocialView.values) {
       final handle = view == SocialView.compare ? 'film_fan' : null;

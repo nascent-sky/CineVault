@@ -59,6 +59,28 @@ sealed class CineRoute {
   PerfArea get area;
 }
 
+enum SettingsView {
+  settings('settings', 'Settings'),
+  deletion('delete-account', 'Delete account'),
+  privacy('privacy', 'Privacy policy'),
+  terms('terms', 'Terms of use'),
+  guidelines('guidelines', 'Community guidelines'),
+  blocked('blocked', 'Blocked accounts'),
+  reports('moderation', 'Review reports');
+
+  const SettingsView(this.path, this.title);
+  final String path, title;
+}
+
+class SettingsRoute extends CineRoute {
+  const SettingsRoute(this.view);
+  final SettingsView view;
+  @override
+  Uri get uri => Uri(path: '/${view.path}');
+  @override
+  PerfArea get area => PerfArea.library;
+}
+
 enum PersonalView { diary, progress, favorites, lists, recent, data }
 
 class PersonalRoute extends CineRoute {
@@ -246,6 +268,9 @@ class UnknownRoute extends CineRoute {
 }
 
 CineRoute parseCineRoute(Uri uri) {
+  for (final page in SettingsView.values) {
+    if (uri.path == '/${page.path}') return SettingsRoute(page);
+  }
   final params = uri.queryParameters;
   for (final tab in AppTab.values) {
     if (tab.path != uri.path) continue;

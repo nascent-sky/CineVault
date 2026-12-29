@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cinevault/cloud/account_store.dart';
+import 'package:cinevault/cloud/accounts.dart';
 import 'package:cinevault/cloud/cloud_library.dart';
 import 'package:cinevault/cloud/library_sync.dart';
 import 'package:cinevault/core/performance.dart';
@@ -22,7 +23,7 @@ class SyncDevice {
   bool active = false;
   Future<void> init() async {}
 
-  Future<void> open(CloudLibrary cloud) async {
+  Future<void> open(CloudLibrary cloud, {AccountLifecycle? lifecycle}) async {
     await close();
     hive.init(directory.path);
     final store = AccountStore(cloud.owner, init, hive: hive);
@@ -38,6 +39,7 @@ class SyncDevice {
       cloud,
       provider,
       personal,
+      lifecycle: lifecycle,
       debounce: const Duration(minutes: 1),
       retryDelay: const Duration(milliseconds: 200),
     );

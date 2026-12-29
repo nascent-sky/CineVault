@@ -17,6 +17,7 @@ class Profile {
     this.membersVisible = false,
     this.publicVisible = false,
     this.libraryVisible = false,
+    this.activityVisible = false,
     this.revision,
   });
 
@@ -24,7 +25,7 @@ class Profile {
   final String displayName;
   final Avatar avatar;
   final String biography;
-  final bool membersVisible, publicVisible, libraryVisible;
+  final bool membersVisible, publicVisible, libraryVisible, activityVisible;
   final int? revision;
 
   factory Profile.fromRow(Map<String, dynamic> row) => Profile(
@@ -35,6 +36,7 @@ class Profile {
     membersVisible: row['members_visible'],
     publicVisible: row['public_visible'] == true,
     libraryVisible: row['library_visible'] == true,
+    activityVisible: row['activity_visible'] == true,
     revision: row['revision'],
   );
 
@@ -46,6 +48,7 @@ class Profile {
     'members_visible': membersVisible,
     'public_visible': membersVisible && publicVisible,
     'library_visible': membersVisible && libraryVisible,
+    'activity_visible': membersVisible && libraryVisible && activityVisible,
   };
 }
 
@@ -121,7 +124,39 @@ Future<Accounts?> initializeAccounts({
   }
 }
 
-class SupabaseAccounts implements Accounts {
+abstract interface class AccountLifecycle {
+  Future<bool> active(String owner);
+  Future<void> deleteCloud(String owner, String password);
+  Future<void> finishDeletion(String owner);
+}
+
+class SupabaseAccounts implements Accounts, AccountLifecycle {
+  bool deleted = false;
+
+  @override
+  Future<bool> active(String owner) async {
+    requireOwner(_client, owner);
+    final exists = await _client.rpc<bool>('cinevault_account_active');
+    requireOwner(_client, owner);
+    return exists;
+  }
+
+  @override
+  Future<void> deleteCloud(String owner, String password) async {
+    requireOwner(_client, owner);
+    final email = _auth.currentUser!.email!;
+    await _auth.signInWithPassword(email: email, password: password);
+    requireOwner(_client, owner);
+    await _client.rpc('delete_my_account', params: {'expected_owner': owner});
+  }
+
+  @override
+  Future<void> finishDeletion(String owner) async {
+    if (current?.id != owner) return;
+    deleted = true;
+    await logout();
+  }
+
   SupabaseAccounts(this._client);
   final SupabaseClient _client;
   GoTrueClient get _auth => _client.auth;
@@ -151,6 +186,7 @@ class SupabaseAccounts implements Accounts {
 
   @override
   Future<void> login(String email, String password) async {
+    deleted = false;
     await _auth.signInWithPassword(email: email, password: password);
   }
 

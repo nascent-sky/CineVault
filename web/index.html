@@ -42,6 +42,13 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // Preserve direct policy and account links with Flutter's hash router.
+    const path = location.pathname.replace(/\/$/, '');
+    if (['/delete-account', '/privacy', '/terms', '/guidelines', '/settings'].includes(path)) {
+      history.replaceState(null, '', '/#' + path);
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

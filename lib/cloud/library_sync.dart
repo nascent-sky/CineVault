@@ -7,6 +7,7 @@ import '../library/library_repository.dart';
 import '../library/personal_library.dart';
 import '../providers/watchlist_provider.dart';
 import 'account_store.dart';
+import 'accounts.dart';
 import 'cloud_library.dart';
 
 enum SyncState { waiting, syncing, current, retrying }
@@ -19,6 +20,7 @@ class LibrarySync extends ChangeNotifier {
     this.cloud,
     this.watchlist,
     this.personal, {
+    this.lifecycle,
     this.pollInterval = const Duration(seconds: 45),
     this.retryDelay = const Duration(seconds: 3),
     this.debounce = const Duration(milliseconds: 600),
@@ -28,6 +30,38 @@ class LibrarySync extends ChangeNotifier {
     }
     store.onEdit = _edited;
     personal.onEdit = _edited;
+  }
+
+  final AccountLifecycle? lifecycle;
+  Future<void>? _purging;
+  bool _deleting = false;
+
+  Future<void> deleteAccount(String password) async {
+    if (_closed || _deleting || lifecycle == null) {
+      throw StateError('Account unavailable');
+    }
+    _deleting = true;
+    try {
+      await lifecycle!.deleteCloud(store.owner, password);
+      await _purge();
+    } finally {
+      _deleting = false;
+    }
+  }
+
+  // Also used by a second device when its still-valid token outlives the
+  // account. A timeout or an auth error is never evidence of deletion.
+  Future<void> _purge() => _purging ??= _erase();
+  Future<void> _erase() async {
+    _stop();
+    try {
+      await Future.wait([
+        watchlist.eraseAccount(store.erase),
+        personal.eraseAccount(),
+      ]);
+    } finally {
+      await lifecycle!.finishDeletion(store.owner);
+    }
   }
 
   final PersonalLibrary personal;
@@ -134,6 +168,10 @@ class LibrarySync extends ChangeNotifier {
     state = SyncState.syncing;
     _notify();
     try {
+      if (lifecycle != null && !await lifecycle!.active(store.owner)) {
+        await _purge();
+        return;
+      }
       await _pull();
       for (final key in store.pending) {
         if (_closed) return;
@@ -226,12 +264,16 @@ class LibrarySync extends ChangeNotifier {
     if (!_closed) throw StateError('Revision still changing');
   }
 
-  @override
-  void dispose() {
+  void _stop() {
     _closed = true;
     _timer?.cancel();
     store.onEdit = null;
     personal.onEdit = null;
+  }
+
+  @override
+  void dispose() {
+    _stop();
     super.dispose();
   }
 }

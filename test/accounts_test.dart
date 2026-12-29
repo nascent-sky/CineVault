@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cinevault/app/library_session.dart';
+import 'package:cinevault/app/route_contract.dart';
+import 'package:cinevault/ui/settings.dart';
 import 'package:cinevault/cloud/account_store.dart';
 import 'package:cinevault/cloud/cloud_library.dart';
 import 'package:cinevault/library/hive_library_store.dart';
@@ -85,6 +87,47 @@ class _EmptyCloud implements CloudLibrary {
 }
 
 void main() {
+  test('direct account and policy routes round trip', () {
+    for (final page in SettingsView.values) {
+      final parsed = parseCineRoute(SettingsRoute(page).uri) as SettingsRoute;
+      expect(parsed.view, page);
+    }
+    expect(SettingsRoute(SettingsView.deletion).uri.path, '/delete-account');
+    expect(
+      const Profile(
+        username: 'private',
+        displayName: 'Private',
+        activityVisible: true,
+        libraryVisible: true,
+      ).toRow()['activity_visible'],
+      isFalse,
+    );
+  });
+
+  testWidgets(
+    'guest deletion link requires sign-in and exposes no destructive action',
+    (tester) async {
+      final accounts = _Accounts();
+      addTearDown(accounts.events.close);
+      await tester.pumpWidget(
+        Provider<Accounts>.value(
+          value: accounts,
+          child: MaterialApp(
+            theme: cineTheme(),
+            home: const Scaffold(body: SettingsPage(SettingsView.deletion)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Delete permanently'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('Sign in'));
+      await tester.pumpAndSettle();
+      expect(find.text('Forgot password?'), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'real session host isolates the guest and shows consent and manual sync',
     (tester) async {
@@ -276,12 +319,19 @@ void main() {
       await tap(find.text('Share profile with members'));
       await tap(find.text('Public profile'));
       await tap(find.text('Share viewing shelves'));
+      await tap(find.text('Share activity with followers'));
       await tap(find.text('Save profile'));
       expect(accounts.profile?.username, 'cinefan');
       expect(accounts.profile?.avatar, Avatar.star);
       expect(accounts.profile?.membersVisible, isTrue);
       expect(accounts.profile?.publicVisible, isTrue);
       expect(accounts.profile?.libraryVisible, isTrue);
+      expect(accounts.profile?.activityVisible, isTrue);
+      await tap(find.text('Share profile with members'));
+      await tap(find.text('Save profile'));
+      expect(accounts.profile?.activityVisible, isFalse);
+      expect(accounts.profile?.libraryVisible, isFalse);
+      expect(accounts.profile?.publicVisible, isFalse);
       expect(find.text('Profile saved'), findsOneWidget);
       await tap(find.text('Sign out'));
       expect(accounts.current, isNull);

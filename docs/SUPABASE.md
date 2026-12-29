@@ -4,7 +4,7 @@ These instructions apply to `feature/social-library`. The published v1.0.0 binar
 
 ## Set up a project
 
-1. Use a Supabase project with email and password sign-in enabled and public schema access through the Data API. Apply [the account migration](../supabase/migrations/20261221000100_social_library.sql), [the Community migration](../supabase/migrations/20261222000100_community.sql), [the Social Discovery migration](../supabase/migrations/20261223000100_social_discovery.sql) and [the personal library migration](../supabase/migrations/20261229000100_personal_library.sql) in that order, once each in the SQL editor as the database owner. Apply only the missing migrations on an existing project. Projects with Phase 11.4 already installed need only the fourth migration. The Community migration uses the standard Supabase Auth roles and enables the pg_trgm extension for indexed name and title searches. Review existing tables before applying it to a shared project.
+1. Use a Supabase project with email and password sign-in enabled and public schema access through the Data API. Apply [the account migration](../supabase/migrations/20261221000100_social_library.sql), [the Community migration](../supabase/migrations/20261222000100_community.sql), [the Social Discovery migration](../supabase/migrations/20261223000100_social_discovery.sql), [the personal library migration](../supabase/migrations/20261229000100_personal_library.sql) and [the account safety migration](../supabase/migrations/20261229000200_account_safety.sql) in that order, once each in the SQL editor as the database owner. Apply only the missing migrations on an existing project. Phase 11.5 projects need only the fifth migration. The Community migration uses the standard Supabase Auth roles and enables the pg_trgm extension for indexed name and title searches. Review existing tables before applying it to a shared project.
 2. Enable email confirmation and configure delivery to your intended users. In the **Confirm signup** and **Reset password** email templates, include the code `{{ .Token }}` in the message body. For example, use `<p>Your CineVault confirmation code is {{ .Token }}</p>` and `<p>Your CineVault password reset code is {{ .Token }}</p>` respectively. Keep the templates distinct. CineVault accepts codes in the app on all three platforms. It does not consume authentication links or change existing title deep links. Turning confirmation off signs new users in immediately.
 3. Copy [.env.example](../.env.example) to the ignored `.env` if you have no local configuration yet. Keep your existing TMDB setting. Add the project HTTPS origin and **publishable** key.
 
@@ -30,6 +30,28 @@ All Dart defines are client-visible. Never use a database password, JWT signing 
 - **Profile** — The first save creates the profile. Usernames are unique, lowercase and 3–24 characters using ASCII letters, digits or underscores. Pick a built-in avatar and optionally write a bio. Profiles start private. Sharing enables authenticated members to read the profile row including its ID and timestamps. Email stays in Auth. Only the owner may edit the profile.
 - **Cloud library** — Rows are private to their owner regardless of profile sharing. The [sync worker](../lib/cloud/library_sync.dart) uses the existing Phase 11.1 migration. Each owner, media type and TMDB ID has at most one record. Use the existing Hive status keys. Keep additional title metadata in `details`. Read changes in revision order, storing each account’s cursor separately after applying a page. Writes require the last observed revision for updates. Reload on a conflict. A non-null `deleted_at` marks a deletion for other devices. No client hard deletes are granted. Deleting the auth user also removes their personal records.
 
+## Account management and moderation
+
+Open **Community → Settings** or **My Library → More library options → Settings**. In **My profile → Privacy**, select the profile audience, viewing shelves and follower activity. New profiles start private. Existing users who already shared their shelves keep their previous activity setting on migration. Disabling activity removes feed entries and stops recommendation votes. Sharing shelves alone still permits library comparisons. Turning off shelves disables activity too.
+
+**Delete account** requires a password and final confirmation. The server checks the authenticated user ID, an active session and password authentication in the last five minutes. The migration owner needs access to Auth users and sessions. Keep the `cinevault_private` schema outside the exposed API schemas. No new client key or service credential is needed.
+
+Deleting the Auth user cascades to their app records. The client clears only that account’s Hive boxes and signs out. A second client with a still-valid session checks for account removal before sending its queue. An offline device or one with an expired session may retain local files. If necessary, clear those separately after backing up independent guest data. Deletion cannot recall exported files.
+
+Web builds support `/delete-account`, `/privacy`, `/terms` and `/guidelines`. Serve the app from the origin root with the included SPA fallback. The deletion page supports sign-in and password recovery. These paths apply to this branch once deployed.
+
+Use **Report or block** on a profile. The report can include the visible profile or a title on the current shelf. The server captures only the selected shared content and the reporter’s explanation. Blocking removes both follows and hides the accounts from each other while signed in. Public profiles are still accessible to signed-out visitors. Unblocking in Settings does not restore follows.
+
+Only the database owner should assign trusted reviewers. After verifying a reviewer’s Auth UUID, use the SQL editor with that UUID in place of the placeholder.
+
+```sql
+insert into cinevault_private.moderators (user_id) values ('<reviewer-uuid>');
+-- Revoke this assignment when no longer needed.
+delete from cinevault_private.moderators where user_id = '<reviewer-uuid>';
+```
+
+Run the assignment and revocation separately. Reviewers open **Settings → Review reports**. They can dismiss a report, restrict a member’s public and member visibility, or restore sharing according to the member’s privacy preferences. Restrictions remove connections and activity while preserving the private library. Reviewers cannot decide reports they submitted or reports about themselves. Decisions and reviewer IDs remain in the private schema. Reports are removed when either the reporter or subject deletes their account.
+
 ## Community and profile links
 
 - In **Community → My profile**, save a username to follow people. Enable **Share profile with members** to appear in member searches. **Public profile** also allows guests to search for you and open your profile. Existing member profiles stay members-only on upgrade. Turning off member sharing clears both public and shelf sharing on save.
@@ -39,7 +61,7 @@ All Dart defines are client-visible. Never use a database password, JWT signing 
 
 ## Social Discovery
 
-Signed-in members can open **Friends’ activity** and **For you** in Community. Follow a profile that shares its viewing shelves to see its recommendations and new activity. The database reads the viewer ID from the session and applies the same visibility rules to all three views.
+Signed-in members can open **Friends’ activity** and **For you** in Community. Follow a profile that shares both viewing shelves and activity to see its recommendations and new reactions. The database reads the viewer ID from the session and applies the same visibility rules to all three views.
 
 - **Friends’ activity** shows the most recent synced reaction per person and title over 90 days. Tap the name for the profile or the poster for the title. Logging a new reaction replaces the old one. Removing a title or moving it to Want to Watch removes its activity. Existing rows, guest copies, private edits and sync retries do not create new activity. Activity uses server time and never exposes diary dates.
 - **For you** groups votes by media type and TMDB ID. Each person contributes one vote for a Like or Love. The number of Loves breaks ties. Each card links to one supporter. Synced watches and pending local watches are excluded. Want to Watch titles remain eligible.
@@ -76,10 +98,12 @@ curl.exe --retry 12 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:493
 Get-Content supabase/migrations/20261221000100_social_library.sql -Raw | docker @dc exec -T db psql -U postgres -v ON_ERROR_STOP=1
 Get-Content supabase/migrations/20261222000100_community.sql -Raw | docker @dc exec -T db psql -U postgres -v ON_ERROR_STOP=1
 Get-Content supabase/migrations/20261223000100_social_discovery.sql -Raw | docker @dc exec -T db psql -U postgres -v ON_ERROR_STOP=1
+Get-Content supabase/migrations/20261229000100_personal_library.sql -Raw | docker @dc exec -T db psql -U postgres -v ON_ERROR_STOP=1
+Get-Content supabase/migrations/20261229000200_account_safety.sql -Raw | docker @dc exec -T db psql -U postgres -v ON_ERROR_STOP=1
 docker @dc exec -T db psql -U postgres -c "notify pgrst, 'reload schema';"
 flutter test --no-pub test/local_supabase.dart
 docker @dc down
 Remove-Item Env:CINEVAULT_TEST_SECRET
 ```
 
-The opt-in test uses real email codes, three accounts, session restoration after SDK restart, direct cross-account API requests, profile visibility, optimistic concurrency and deletion markers. Two independent clients with separate Hive files also test guest decisions, offline restart, automatic retry, a forced revision conflict, deletion and re-addition, and switching accounts with a pending deletion. Personal sync checks cover same-day repeats, list edits and removals, favorite routes, episode marks, a conflicting diary update and owner-only access. Community checks cover private, member and anonymous requests, user lookup, follow permissions, profile links, page boundaries, shelf filters, and counts after Hive sync, reaction changes and deletions. Social Discovery checks include import suppression across restarts, retry timestamps, reaction changes, deletions, privacy changes, distinct votes and compatibility scores. The headless runner simulates secure token storage. It does not require hosted project credentials.
+The safety test uses the Docker CLI to provision one moderator and check cascading deletes inside the disposable `cinevault-phase11-test-db-1` container. It tests the ordinary API for blocking, reporting, restrictions, consent, password confirmation and stale queues. The opt-in test uses real email codes, three accounts, session restoration after SDK restart, direct cross-account API requests, profile visibility, optimistic concurrency and deletion markers. Two independent clients with separate Hive files also test guest decisions, offline restart, automatic retry, a forced revision conflict, deletion and re-addition, and switching accounts with a pending deletion. Personal sync checks cover same-day repeats, list edits and removals, favorite routes, episode marks, a conflicting diary update and owner-only access. Community checks cover private, member and anonymous requests, user lookup, follow permissions, profile links, page boundaries, shelf filters, and counts after Hive sync, reaction changes and deletions. Social Discovery checks include import suppression across restarts, retry timestamps, reaction changes, deletions, privacy changes, distinct votes and compatibility scores. The headless runner simulates secure token storage. It does not require hosted project credentials.

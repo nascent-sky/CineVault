@@ -712,13 +712,18 @@ class _LibraryLinks extends StatelessWidget {
                       value: view,
                       child: Text(personalViews[view]!),
                     ),
+                PopupMenuItem(
+                  onTap: () => CineNavigation.of(
+                    context,
+                  ).open(context, const SettingsRoute(SettingsView.settings)),
+                  child: const Text('Settings'),
+                ),
                 if (DeviceKey.enabled)
                   PopupMenuItem(
                     onTap: () => showDialog<void>(
                       context: context,
-                      builder: (dialog) => DeviceKey(
-                        onDone: () => Navigator.pop(dialog),
-                      ),
+                      builder: (dialog) =>
+                          DeviceKey(onDone: () => Navigator.pop(dialog)),
                     ),
                     child: const Text('TMDB API key'),
                   ),

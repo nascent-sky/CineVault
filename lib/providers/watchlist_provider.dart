@@ -19,6 +19,11 @@ class WatchlistProvider extends ChangeNotifier implements ViewingStatuses {
   List<WatchlistItem> _items = const [];
   Set<String> get unlockedAchievements => _library.achievements;
 
+  Future<void> eraseAccount(Future<void> Function() erase) async {
+    await _library.eraseAccount(erase);
+    _items = const [];
+  }
+
   Future<void> initialize() => _initializing ??= _load();
 
   Future<void> _load() async {

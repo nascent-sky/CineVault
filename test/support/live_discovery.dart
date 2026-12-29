@@ -32,7 +32,12 @@ Future<void> verifyDiscovery(
       .from('profiles')
       .update({'members_visible': true})
       .eq('user_id', me);
+  await second
+      .from('profiles')
+      .update({'activity_visible': true})
+      .eq('user_id', target);
   await third.from('profiles').insert({
+    'activity_visible': true,
     'username': 'c$id',
     'display_name': 'Third',
     'members_visible': true,
@@ -193,7 +198,7 @@ Future<void> verifyDiscovery(
 
   await second
       .from('profiles')
-      .update({'library_visible': true})
+      .update({'library_visible': true, 'activity_visible': true})
       .eq('user_id', target);
   await second.from('viewing_library').insert([
     for (var n = 1000; n < 1027; n++)
