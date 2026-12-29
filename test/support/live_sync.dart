@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cinevault/app/route_contract.dart';
+import 'package:cinevault/catalogue/entity_ref.dart';
 import 'package:cinevault/cloud/accounts.dart';
 import 'package:cinevault/cloud/cloud_library.dart';
 import 'package:cinevault/cloud/library_sync.dart';
 import 'package:cinevault/library/hive_library_store.dart';
 import 'package:cinevault/library/personal_library.dart';
+import 'package:cinevault/library/personal_models.dart';
 import 'package:cinevault/models/media.dart';
 import 'package:cinevault/models/watchlist_item.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +24,8 @@ class _Network extends http.BaseClient {
   bool offline = false;
   Future<void> Function()? beforePatch;
   int conflicts = 0;
+  Future<void> Function()? beforePersonal;
+  bool personalConflict = false;
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (offline) throw const SocketException('Test device offline');
@@ -29,7 +34,16 @@ class _Network extends http.BaseClient {
       beforePatch = null;
       await wait?.call();
     }
+    if (request.url.path.endsWith('/sync_personal')) {
+      final action = beforePersonal;
+      beforePersonal = null;
+      await action?.call();
+    }
     final response = await client.send(request);
+    if (request.url.path.endsWith('/sync_personal') &&
+        response.statusCode == 409) {
+      personalConflict = true;
+    }
     if (response.statusCode == 406) conflicts++;
     return response;
   }
@@ -109,10 +123,34 @@ Future<void> verifySync({
   final local = PersonalLibrary(
     HivePersonalStore(hive: b.hive, initialize: b.init),
   );
-  await local.saveList('list', 'Guest picks', '');
+  final film = PersonalTitle.media(movie);
+  final show = PersonalTitle.media(tv);
+  const person = PersonalTitle(
+    TitleRoute((kind: EntityKind.person, id: 27205)),
+    'Person',
+  );
+  const ep = PersonalTitle(
+    EpisodeRoute((seriesId: 27205, seasonNumber: 1, episodeNumber: 1)),
+    'Pilot',
+  );
+  const next = PersonalTitle(
+    EpisodeRoute((seriesId: 27205, seasonNumber: 1, episodeNumber: 2)),
+    'Next',
+  );
+  final day = DateTime(2026, 2, 3);
+  await local.saveList('list', 'Guest picks', '', initial: film);
+  await local.saveViewing(Viewing('first', film, day, notes: 'private'));
+  await local.saveViewing(Viewing('repeat', film, day));
+  await local.saveSeason(SeriesSeason(show, 1, [ep, next]));
+  await local.mark(ep, watched: true);
+  await local.recordVisit(person);
+  await local.hide(show);
+  for (final title in [film, show, person]) {
+    await local.favorite(title);
+  }
   await b.worker.checkGuest(guest, local);
   expect(b.worker.offerMerge, isTrue);
-  await b.worker.decideGuest(true, b.personal);
+  await b.worker.decideGuest(true);
   await sync(b);
   expect(b.personal.state.lists.keys, contains('list'));
   expect((await guest.open()).items.length, 2);
@@ -197,6 +235,54 @@ Future<void> verifySync({
   await sync(a);
   expect(item(a).status, WatchStatus.wantToWatch);
 
+  expect(a.personal.state.diary.keys, unorderedEquals(['first', 'repeat']));
+  expect(a.personal.state.lists['list']!.titles.single.key, film.key);
+  expect(a.personal.state.marked.keys.single, ep.key);
+  expect(a.personal.state.seasons.values.single.episodes, hasLength(2));
+  expect(a.personal.state.favorites, hasLength(3));
+  expect(a.personal.state.hidden, isEmpty);
+  expect(a.personal.state.history, isEmpty);
+  network.offline = true;
+  await b.personal.saveViewing(
+    Viewing('first', film, day, review: 'offline', notes: 'private'),
+  );
+  await b.personal.toggleListMember('list', show);
+  await b.personal.mark(next, watched: true);
+  await b.worker.sync();
+  expect(b.worker.state, SyncState.retrying);
+  await b.open(SupabaseLibrary(second, owner));
+  expect(b.worker.pending, 3);
+  network.offline = false;
+  // Force a real compare-and-swap race after B pulls and before its RPC.
+  network.beforePersonal = () async {
+    await a.personal.saveViewing(
+      Viewing('first', film, day, notes: 'updated', rating: 4),
+    );
+    await a.personal.saveList('list', 'Renamed', 'kept');
+    await a.personal.mark(ep, watched: false);
+    await a.personal.favorite(person);
+    await sync(a);
+  };
+  await sync(b);
+  expect(network.personalConflict, isTrue);
+  await sync(a);
+  for (final d in [a, b]) {
+    final state = d.personal.state;
+    expect(state.diary['first']!.review, 'offline');
+    expect(state.diary['first']!.notes, 'updated');
+    expect(state.diary['first']!.rating, 4);
+    expect(state.lists['list']!.name, 'Renamed');
+    expect(state.lists['list']!.titles, hasLength(2));
+    expect(state.marked.keys.single, next.key);
+    expect(state.favorites.containsKey(person.key), isFalse);
+  }
+  await a.personal.removeViewing('repeat');
+  await a.personal.toggleListMember('list', film);
+  await sync(a);
+  await sync(b);
+  expect(b.personal.state.lists['list']!.titles.single.key, show.key);
+  expect(b.personal.state.diary.keys.single, 'first');
+  await b.personal.removeViewing('first');
   // Switch identities with an unsent queue on the same disk.
   await b.titles.remove(item(b));
   final previous = b.worker.cloud;
@@ -205,6 +291,31 @@ Future<void> verifySync({
   await accounts.logout();
   await accounts.login(otherEmail, otherPassword);
   await expectLater(previous.changesAfter(0), throwsStateError);
+  await expectLater(previous.personalAfter(0, limit: 10), throwsStateError);
+  expect(
+    await second.from('personal_library').select().eq('user_id', owner),
+    isEmpty,
+  );
+  expect(
+    await second
+        .from('personal_library')
+        .update({'details': {}})
+        .eq('user_id', owner)
+        .select(),
+    isEmpty,
+  );
+  await expectLater(
+    second.rpc(
+      'sync_personal',
+      params: {
+        'owner_id': owner,
+        'changes': [
+          {'record_key': 'diary:fake', 'details': {}},
+        ],
+      },
+    ),
+    throwsA(isA<PostgrestException>().having((e) => e.code, 'denied', '42501')),
+  );
   await b.open(SupabaseLibrary(second, accounts.current!.id));
   await sync(b);
   expect(b.titles.items, isEmpty);
@@ -212,7 +323,7 @@ Future<void> verifySync({
   expect(b.worker.store.decided, isFalse);
   await b.worker.checkGuest(guest, local);
   expect(b.worker.offerMerge, isTrue);
-  await b.worker.decideGuest(false, b.personal);
+  await b.worker.decideGuest(false);
   await b.open(SupabaseLibrary(second, accounts.current!.id));
   expect(b.worker.store.decided, isTrue);
   await sync(b);
@@ -221,12 +332,39 @@ Future<void> verifySync({
   await accounts.logout();
   await accounts.login(email, password);
   await b.open(SupabaseLibrary(second, owner));
-  expect(b.worker.pending, 1);
+  expect(b.worker.pending, 2);
   expect(b.personal.state.lists.keys, contains('list'));
   await sync(b);
   await sync(a);
   expect(a.titles.find(movie.id, movie.type), isNull);
   expect((await guest.open()).items, hasLength(2));
   expect(local.state.lists.keys, contains('list'));
+  expect(a.personal.state.diary, isEmpty);
+  await a.personal.removeList('list');
+  await sync(a);
+  await sync(b);
+  expect(b.personal.state.lists, isEmpty);
+  expect(local.state.diary, hasLength(2));
+  expect(local.state.favorites, hasLength(3));
+  // Exceed both the RPC batch size and a pull page. Descending revision
+  // order would silently skip the earliest viewing on a subsequent pull.
+  await a.personal.merge(
+    PersonalState(
+      diary: {
+        for (var i = 0; i < 103; i++)
+          'event-$i': Viewing('event-$i', film, day),
+      },
+    ),
+  );
+  await sync(a);
+  await sync(b);
+  expect(
+    b.personal.state.diary.keys,
+    unorderedEquals(a.personal.state.diary.keys),
+  );
+  expect(b.personal.state.diary, hasLength(103));
+  final cursor = b.personal.cursor;
+  await sync(b);
+  expect(b.personal.cursor, cursor);
   local.dispose();
 }

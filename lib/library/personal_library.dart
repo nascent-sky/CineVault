@@ -8,6 +8,8 @@ import 'package:hive/hive.dart';
 import '../app/route_contract.dart';
 import '../catalogue/knowledge_models.dart';
 import 'personal_models.dart';
+import 'personal_replica.dart';
+import 'replica_merge.dart';
 
 abstract interface class PersonalStore {
   Future<String?> read();
@@ -51,6 +53,14 @@ class PersonalLibrary extends ChangeNotifier {
     : now = now ?? DateTime.now;
 
   final PersonalStore store;
+  String? get owner => switch (store) {
+    HivePersonalStore(:final owner) => owner,
+    _ => null,
+  };
+  PersonalReplica? _replica;
+  VoidCallback? onEdit;
+  List<String> get pending => _replica?.pending ?? [];
+  int get cursor => _replica!.cursor;
   final DateTime Function() now;
   final _random = Random.secure();
   PersonalState state = PersonalState();
@@ -65,6 +75,7 @@ class PersonalLibrary extends ChangeNotifier {
   Future<void> _open() async {
     try {
       final raw = await store.read();
+      Json? sync;
       if (raw != null) {
         final record = object(jsonDecode(raw));
         final payload = object(record?['personal']);
@@ -72,7 +83,9 @@ class PersonalLibrary extends ChangeNotifier {
           throw const FormatException('Unsupported personal storage.');
         }
         state = PersonalState.fromJson(payload);
+        sync = record?['sync'] as Json?;
       }
+      if (owner != null) _replica = PersonalReplica.open(state, sync);
       ready = true;
       failed = false;
     } catch (_) {
@@ -87,21 +100,60 @@ class PersonalLibrary extends ChangeNotifier {
       '${now().microsecondsSinceEpoch}-'
       '${_random.nextInt(1 << 30).toRadixString(16)}${_random.nextInt(1 << 30).toRadixString(16)}';
 
-  Future<void> _commit(PersonalState Function(PersonalState) update) {
+  Future<T> _serialize<T>(Future<T> Function() action) {
     final next = _tail.then((_) async {
       await initialize();
       if (!ready) throw StateError('Personal library is unavailable.');
-      final updated = update(state);
-      if (identical(state, updated)) return;
-      await store.write(
-        jsonEncode({'version': 1, 'personal': updated.toJson()}),
-      );
-      state = updated;
-      if (!_disposed) notifyListeners();
+      return action();
     });
     _tail = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return next;
   }
+
+  Future<void> _save(PersonalState updated, PersonalReplica? replica) async {
+    await store.write(
+      jsonEncode({
+        'version': 1,
+        'personal': updated.toJson(),
+        if (replica != null) 'sync': replica.toJson(),
+      }),
+    );
+    final changed = !identical(state, updated);
+    state = updated;
+    _replica = replica;
+    if (changed && !_disposed) notifyListeners();
+  }
+
+  Future<void> _commit(
+    PersonalState Function(PersonalState) update, {
+    bool importing = false,
+  }) => _serialize(() async {
+    final updated = update(state);
+    if (identical(state, updated)) return;
+    final replica = _replica?.edit(state, updated, importing: importing);
+    final edited = !identical(_replica, replica);
+    await _save(updated, replica);
+    if (edited && !_disposed) onEdit?.call();
+  });
+
+  Future<List<PersonalChange>> prepare(List<String> keys) =>
+      _serialize(() async {
+        final (replica, batch) = _replica!.prepare(state, keys);
+        if (batch.isNotEmpty) await _save(state, replica);
+        return batch;
+      });
+
+  Future<void> accept(
+    List<PersonalChange> page, {
+    bool acknowledgement = false,
+  }) => _serialize(() async {
+    final (replica, updated) = _replica!.accept(
+      state,
+      page,
+      acknowledgement: acknowledgement,
+    );
+    await _save(updated, replica);
+  });
 
   Future<void> favorite(PersonalTitle title) => _commit((current) {
     final items = {...current.favorites};
@@ -247,16 +299,52 @@ class PersonalLibrary extends ChangeNotifier {
         history[entry.key] = entry.value;
       }
     }
+    final diary = {...current.diary};
+    for (final event in incoming.diary.values) {
+      final existing = diary[event.id];
+      diary[event.id] = existing == null
+          ? event
+          : Viewing.fromJson(
+              mergeRecord(null, event.toJson(), existing.toJson()),
+            );
+    }
+    final lists = {...current.lists};
+    for (final list in incoming.lists.values) {
+      final existing = lists[list.id];
+      final titles = {
+        for (final t in existing?.titles ?? const <PersonalTitle>[]) t.key: t,
+      };
+      for (final t in list.titles) {
+        titles.putIfAbsent(t.key, () => t);
+      }
+      lists[list.id] = existing == null
+          ? PersonalCollection(
+              list.id,
+              list.name,
+              list.description,
+              List.unmodifiable(titles.values),
+            )
+          : PersonalCollection(
+              list.id,
+              existing.name,
+              mergeRecord(
+                null,
+                {'description': list.description},
+                {'description': existing.description},
+              )['description'],
+              List.unmodifiable(titles.values),
+            );
+    }
     return PersonalState(
-      diary: {...incoming.diary, ...current.diary},
-      lists: {...incoming.lists, ...current.lists},
+      diary: diary,
+      lists: lists,
       favorites: {...incoming.favorites, ...current.favorites},
       hidden: {...incoming.hidden, ...current.hidden},
       marked: {...incoming.marked, ...current.marked},
       seasons: {...incoming.seasons, ...current.seasons},
       history: PersonalState.trimHistory(history),
     );
-  });
+  }, importing: true);
 
   @override
   void dispose() {

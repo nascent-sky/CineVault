@@ -30,15 +30,16 @@ class SyncDevice {
       LibraryRepository(store),
       AppPerformance(),
     );
+    personal = PersonalLibrary(
+      HivePersonalStore(initialize: init, owner: cloud.owner, hive: hive),
+    );
     worker = LibrarySync(
       store,
       cloud,
       provider,
+      personal,
       debounce: const Duration(minutes: 1),
       retryDelay: const Duration(milliseconds: 200),
-    );
-    personal = PersonalLibrary(
-      HivePersonalStore(initialize: init, owner: cloud.owner, hive: hive),
     );
     active = true;
     await provider.initialize();

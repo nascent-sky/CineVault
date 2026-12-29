@@ -6,56 +6,12 @@ import 'package:hive/hive.dart';
 import '../catalogue/entity_ref.dart';
 import '../library/library_repository.dart';
 import '../library/personal_models.dart';
+import '../library/replica_merge.dart';
 import '../models/watchlist_item.dart';
 import 'cloud_library.dart';
 
 typedef _Row = Map<String, dynamic>;
 typedef LocalChanges = Map<String, WatchlistItem?>;
-
-bool _equal(Object? a, Object? b) {
-  if (a is List && b is List) return listEquals(a, b);
-  if (a is _Row && b is _Row) {
-    return a.length == b.length && a.keys.every((k) => _equal(a[k], b[k]));
-  }
-  return a == b;
-}
-
-String _combine(String first, String second) {
-  if (first.isEmpty) return second;
-  bool containsBlock(String text, String block) =>
-      '\n\n$text\n\n'.contains('\n\n$block\n\n');
-  if (second.isEmpty || containsBlock(first, second)) return first;
-  if (containsBlock(second, first)) return second;
-  return '$first\n\n$second';
-}
-
-/// A new title on both devices (or a guest copy) has no common ancestor.
-/// Fill gaps, keep the strongest reaction and retain both sets of annotations.
-/// For concurrent edits only the fields actually edited locally are replayed.
-_Row _merge(_Row? base, _Row local, _Row remote) {
-  final result = {...remote};
-  for (final field in local.keys) {
-    final ours = local[field];
-    final theirs = remote[field];
-    if (_equal(ours, theirs) || (base != null && _equal(ours, base[field]))) {
-      continue;
-    }
-    if ((field == 'notes' || field == 'review') &&
-        (base == null || theirs != base[field])) {
-      result[field] = _combine(theirs as String, ours as String);
-    } else if (base != null ||
-        theirs == null ||
-        theirs == '' ||
-        (theirs is List && theirs.isEmpty)) {
-      result[field] = ours;
-    } else if (field == 'status' &&
-        WatchStatus.tryParse(ours)!.index >
-            WatchStatus.tryParse(theirs)!.index) {
-      result[field] = ours;
-    }
-  }
-  return result;
-}
 
 /// Account Hive records contain the title, its merge base and any outstanding
 /// request together. A single local put commits the edit and its queue entry.
@@ -79,7 +35,7 @@ class AccountStore implements LibraryStore {
 
   _Row _read(String key) => jsonDecode(_box.get(key) ?? '{}') as _Row;
   bool _dirty(_Row row) =>
-      row.containsKey('sending') || !_equal(row['local'], row['base']);
+      row.containsKey('sending') || !sameRecord(row['local'], row['base']);
   void _index(String key, _Row row) {
     if (_dirty(row)) {
       _pending.add(key);
@@ -131,8 +87,10 @@ class AccountStore implements LibraryStore {
       final row = _read(item.key);
       final existing = row['local'] as _Row?;
       final guest = LibraryBackup.encodeTitle(item);
-      final merged = existing == null ? guest : _merge(null, guest, existing);
-      if (_equal(existing, merged)) continue;
+      final merged = existing == null
+          ? guest
+          : mergeRecord(null, guest, existing);
+      if (sameRecord(existing, merged)) continue;
       row['local'] = merged;
       // Keep import provenance across retries and rebases, but never silence
       // a pending reaction that the member made independently of this copy.
@@ -221,7 +179,8 @@ class AccountStore implements LibraryStore {
       if ((row['revision'] as int? ?? 0) >= title.revision!) continue;
       final remote = _decode(title);
       final local = row['local'] as _Row?;
-      final sent = row.containsKey('sending') && _equal(row['sending'], remote);
+      final sent =
+          row.containsKey('sending') && sameRecord(row['sending'], remote);
       final _Row? next;
       if (acknowledgement || sent) {
         // Another local edit may have arrived during the network request.
@@ -233,7 +192,7 @@ class AccountStore implements LibraryStore {
       } else if (remote == null || local == null) {
         next = null; // A concurrent delete wins over a stale edit.
       } else {
-        next = _merge(row['base'] as _Row?, local, remote);
+        next = mergeRecord(row['base'] as _Row?, local, remote);
       }
       updates[key] = {
         'revision': title.revision,
@@ -244,7 +203,7 @@ class AccountStore implements LibraryStore {
           'guestStatus': row['guestStatus'],
         'local': next,
       };
-      if (!_equal(next, local)) {
+      if (!sameRecord(next, local)) {
         changes[key] = next == null ? null : LibraryBackup.decodeTitle(next);
       }
     }

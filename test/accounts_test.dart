@@ -72,6 +72,14 @@ class _EmptyCloud implements CloudLibrary {
   }
 
   @override
+  Future<List<PersonalChange>> personalAfter(
+    int cursor, {
+    required int limit,
+  }) async => [];
+  @override
+  Future<List<PersonalChange>> writePersonal(List<PersonalChange> batch) =>
+      throw StateError('Unexpected upload');
+  @override
   Future<CloudTitle> write(CloudTitle title) =>
       throw StateError('Unexpected upload');
 }

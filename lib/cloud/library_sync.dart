@@ -17,15 +17,20 @@ class LibrarySync extends ChangeNotifier {
   LibrarySync(
     this.store,
     this.cloud,
-    this.watchlist, {
+    this.watchlist,
+    this.personal, {
     this.pollInterval = const Duration(seconds: 45),
     this.retryDelay = const Duration(seconds: 3),
     this.debounce = const Duration(milliseconds: 600),
   }) {
-    if (store.owner != cloud.owner) throw ArgumentError('Mismatched accounts');
+    if (store.owner != cloud.owner || store.owner != personal.owner) {
+      throw ArgumentError('Mismatched accounts');
+    }
     store.onEdit = _edited;
+    personal.onEdit = _edited;
   }
 
+  final PersonalLibrary personal;
   final AccountStore store;
   final CloudLibrary cloud;
   final WatchlistProvider watchlist;
@@ -33,7 +38,7 @@ class LibrarySync extends ChangeNotifier {
   final Duration retryDelay;
   final Duration debounce;
   SyncState state = SyncState.waiting;
-  int get pending => store.pendingCount;
+  int get pending => store.pendingCount + personal.pending.length;
   bool _closed = false;
   int _failures = 0;
   Timer? _timer;
@@ -45,7 +50,7 @@ class LibrarySync extends ChangeNotifier {
   bool mergeError = false;
 
   Future<void> checkGuest(LibraryStore guest, PersonalLibrary personal) async {
-    if (_closed || store.decided) return;
+    if (_closed || store.decided || personal.owner != null) return;
     try {
       final snapshot = await guest.open();
       await personal.initialize();
@@ -67,7 +72,7 @@ class LibrarySync extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> decideGuest(bool copy, PersonalLibrary personal) async {
+  Future<void> decideGuest(bool copy) async {
     final guest = _guest;
     if (guest == null || deciding || _closed) return;
     deciding = true;
@@ -134,6 +139,14 @@ class LibrarySync extends ChangeNotifier {
         if (_closed) return;
         await _push(key);
       }
+      if (_closed) return;
+      await personal.initialize();
+      if (!personal.ready) throw StateError('Personal library is unavailable');
+      await _pullPersonal();
+      final keys = personal.pending;
+      for (var start = 0; start < keys.length && !_closed; start += 50) {
+        await _pushPersonal(keys.skip(start).take(50).toList());
+      }
       _failures = 0;
       state = pending == 0 ? SyncState.current : SyncState.waiting;
     } catch (_) {
@@ -141,6 +154,36 @@ class LibrarySync extends ChangeNotifier {
       state = SyncState.retrying;
     }
     _notify();
+  }
+
+  Future<void> _pullPersonal() async {
+    const limit = 100;
+    while (!_closed) {
+      final page = await cloud
+          .personalAfter(personal.cursor, limit: limit)
+          .timeout(const Duration(seconds: 20));
+      if (_closed || page.isEmpty) return;
+      await personal.accept(page);
+      if (page.length < limit) return;
+    }
+  }
+
+  Future<void> _pushPersonal(List<String> keys) async {
+    for (var attempt = 0; attempt < 3 && !_closed; attempt++) {
+      final batch = await personal.prepare(keys);
+      if (batch.isEmpty || _closed) return;
+      try {
+        final saved = await cloud
+            .writePersonal(batch)
+            .timeout(const Duration(seconds: 20));
+        if (!_closed) await personal.accept(saved, acknowledgement: true);
+        return;
+      } on PostgrestException catch (error) {
+        if (error.code != '23505' && error.code != 'PT409') rethrow;
+        await _pullPersonal();
+      }
+    }
+    if (!_closed) throw StateError('Personal revision still changing');
   }
 
   Future<void> _pull() async {
@@ -188,6 +231,7 @@ class LibrarySync extends ChangeNotifier {
     _closed = true;
     _timer?.cancel();
     store.onEdit = null;
+    personal.onEdit = null;
     super.dispose();
   }
 }

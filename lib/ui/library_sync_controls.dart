@@ -2,7 +2,6 @@ import 'package:provider/provider.dart';
 
 import '../cloud/library_sync.dart';
 import '../core/material.dart';
-import '../library/personal_library.dart';
 import 'design_system.dart';
 
 class LibrarySyncControls extends StatelessWidget {
@@ -56,7 +55,7 @@ class LibrarySyncControls extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Merge movies, TV shows, ratings, reviews and notes into this account and sync them across devices. Diary, lists and episode progress are copied locally. Your guest library stays intact.',
+                  'Sync your titles, ratings, reviews, notes, diary, lists, favorites and TV progress across devices. Your guest library stays intact.',
                 ),
                 if (sync.mergeError)
                   Text(
@@ -71,19 +70,13 @@ class LibrarySyncControls extends StatelessWidget {
                     FilledButton(
                       onPressed: sync.deciding
                           ? null
-                          : () => sync.decideGuest(
-                              true,
-                              context.read<PersonalLibrary>(),
-                            ),
+                          : () => sync.decideGuest(true),
                       child: Text(sync.deciding ? 'Saving…' : 'Merge library'),
                     ),
                     TextButton(
                       onPressed: sync.deciding
                           ? null
-                          : () => sync.decideGuest(
-                              false,
-                              context.read<PersonalLibrary>(),
-                            ),
+                          : () => sync.decideGuest(false),
                       child: const Text('Keep separate'),
                     ),
                   ],

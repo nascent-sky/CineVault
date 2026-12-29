@@ -112,7 +112,12 @@ class _ScopeState extends State<_Scope> with WidgetsBindingObserver {
       HivePersonalStore(initialize: init, owner: owner),
     );
     if (account != null) {
-      sync = LibrarySync(account, session.cloud(account.owner), watchlist);
+      sync = LibrarySync(
+        account,
+        session.cloud(account.owner),
+        watchlist,
+        personal,
+      );
       watchlist.addListener(_ready);
       WidgetsBinding.instance.addObserver(this);
     }
