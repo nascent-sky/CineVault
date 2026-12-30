@@ -18,7 +18,7 @@ Run `flutter pub get`, then `flutter run --dart-define-from-file=.env`. Rebuild 
 
 ## Hosted preview
 
-The [Phase 11.7 preview](https://phase-11-7--cinevault-explore.netlify.app/) uses the CineVault Free project in Mumbai. Use the linked project from the repository root. Check the project reference, migration list, plan and Auth diff before applying changes. Review the [Auth configuration](../supabase/config.toml) and change its origin if you deploy a different preview.
+The [Phase 11.7 preview](https://phase-11-7--cinevault-explore.netlify.app/) uses the CineVault Free project in Mumbai. Use the linked project from the repository root. Check the project reference, migration list, plan and Auth diff before applying changes. On Free, set up [custom SMTP](#authentication-email) before pushing Auth settings. Supabase rejects template changes with its default mailer. Review the [Auth configuration](../supabase/config.toml) and change its origin if you deploy a different preview.
 
 ```powershell
 npx supabase link --project-ref ubipqawlbwkotlmagdox
@@ -31,8 +31,6 @@ npx supabase config push --remote=ubipqawlbwkotlmagdox
 
 The five migrations install the PostgreSQL functions, policies and triggers, including account deletion and moderation. No Supabase Edge Function deployment is needed. Assign moderators by verified Auth UUID as described below.
 
-The [default Supabase mail service](https://supabase.com/docs/guides/auth/auth-smtp) restricts delivery to project team addresses. Configure custom SMTP in Auth before inviting outside testers. Leave the default link templates in place, or after configuring delivery, copy the optional [signup](../supabase/templates/confirmation.html) and [recovery](../supabase/templates/recovery.html) code templates into their corresponding email settings. Codes can be entered on all three platforms. Test actual inbox delivery separately from generated test links.
-
 For release builds on Windows, install Flutter dependencies first. Configure Android release signing for the APK. The [hosted build script](../tool/build_hosted.ps1) passes only the three public settings above to Flutter. Choose `-Target web`, `windows`, `apk` or `all`. Verify the linked Netlify site before publishing a draft under the preview alias.
 
 ```powershell
@@ -43,6 +41,16 @@ netlify deploy --no-build --dir build/web --functions netlify/functions --alias 
 ```
 
 All Dart defines are client-visible. Never include the development `.env`, database password, JWT signing secret, SMTP credentials, service role or secret key in distributed builds. Native releases ask for a personal TMDB key on the device. The Web release uses the existing Netlify catalogue function. Keep the alias reserved while it is the Auth redirect destination.
+
+## Authentication email
+
+The [Supabase default mailer](https://supabase.com/docs/guides/auth/auth-smtp) only serves team addresses. For low-volume testing without purchasing a domain, use a dedicated free Gmail account with 2-Step Verification. The sender address will be public. Gmail can throttle mail or block sign-ins. Monitor delivery and move to a transactional provider if volume or reliability requires it.
+
+1. In the dedicated Google account, create an [app password](https://myaccount.google.com/apppasswords) named CineVault. Check [Google's eligibility requirements](https://support.google.com/accounts/answer/185833) if the option is unavailable.
+2. Enable custom SMTP in [Supabase Auth](https://supabase.com/dashboard/project/ubipqawlbwkotlmagdox/auth/smtp). Use `smtp.gmail.com`, port `465`, sender name `CineVault`, and the full Gmail address for both sender email and SMTP username. Enter the app password directly in the dashboard. Keep it out of source control, CLI arguments, logs, Flutter defines, Netlify and all local environment files. Revoke it at Google if exposed.
+3. Run the configuration diff and push commands above. Confirm both subjects **and** HTML bodies in the dashboard. The [signup](../supabase/templates/confirmation.html) and [recovery](../supabase/templates/recovery.html) templates use Supabase's [single-use link and code](https://supabase.com/docs/guides/auth/auth-email-templates). Keep email confirmation enabled, link tracking off and the Site URL at the preview root. If changing the one-hour expiry, update both messages.
+4. Register from the preview with a mailbox outside the project team. Check the actual sender and inbox, open the confirmation link, sign in and reload. Request a password reset, open the recovery link, change the password and check that only the new password works. Generated test links do not verify delivery.
+5. For a second device, use a fresh email. Choose **I have a confirmation code** or **Forgot password? → I have a reset code**. Enter the address and code from the same message. Opening the link consumes that code. If a scanner consumes a link first, request a new email.
 
 ## Data boundaries
 
@@ -63,7 +71,16 @@ Web builds support `/delete-account`, `/privacy`, `/terms` and `/guidelines`. Se
 
 Use **Report or block** on a profile. The report can include the visible profile or a title on the current shelf. The server captures only the selected shared content and the reporter’s explanation. Blocking removes both follows and hides the accounts from each other while signed in. Public profiles are still accessible to signed-out visitors. Unblocking in Settings does not restore follows.
 
-Only the database owner should assign trusted reviewers. After verifying a reviewer’s Auth UUID, use the SQL editor with that UUID in place of the placeholder.
+Only a project operator should assign reviewers. Verify the account with its owner, then copy its UUID from [Auth users](https://supabase.com/dashboard/project/ubipqawlbwkotlmagdox/auth/users). A display name or mutable profile is insufficient. From the linked checkout, use [the moderator tool](../tool/moderator.ps1) with the authenticated CLI. It defaults to a read-only status check. Grant requires a confirmed, active user. Revocation takes effect on the next privileged request.
+
+```powershell
+./tool/moderator.ps1 -UserId <auth-uuid>
+./tool/moderator.ps1 -UserId <auth-uuid> -Action Grant
+# When access is no longer needed
+./tool/moderator.ps1 -UserId <auth-uuid> -Action Revoke
+```
+
+For manual administration, the equivalent database operations are shown below. Verify the account first.
 
 ```sql
 insert into cinevault_private.moderators (user_id) values ('<reviewer-uuid>');

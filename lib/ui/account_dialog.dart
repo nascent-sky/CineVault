@@ -173,30 +173,29 @@ class _SignInState extends State<_SignIn> {
         const SizedBox(height: 12),
         Text(
           needsCode
-              ? 'Open the link sent to ${email.text.trim()}, then return to sign in. If the email contains a code instead, enter it below.'
+              ? 'Open the link in your email, then return to sign in. Or enter your email address and one-time code here.'
               : 'Sign in to sync your library, diary, lists, favorites and TV progress. You choose whether to copy your guest library.',
           style: TextStyle(color: context.cine.muted),
         ),
         const SizedBox(height: 20),
-        if (!needsCode)
-          TextField(
-            controller: email,
-            enabled: !busy,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            decoration: const InputDecoration(labelText: 'Email'),
-          )
-        else
+        TextField(
+          controller: email,
+          enabled: !busy,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          decoration: const InputDecoration(labelText: 'Email'),
+        ),
+        if (needsCode) ...[
+          const SizedBox(height: 12),
           TextField(
             key: const ValueKey('email-code'),
             controller: code,
             enabled: !busy,
             keyboardType: TextInputType.number,
             autofillHints: const [AutofillHints.oneTimeCode],
-            decoration: const InputDecoration(
-              labelText: 'Email code (if provided)',
-            ),
+            decoration: const InputDecoration(labelText: 'One-time code'),
           ),
+        ],
         if (step != _Step.recover && step != _Step.confirm) ...[
           const SizedBox(height: 12),
           TextField(
@@ -222,6 +221,11 @@ class _SignInState extends State<_SignIn> {
           onPressed: busy ? null : submit,
           child: Text(busy ? 'Please wait…' : title),
         ),
+        if (step == _Step.recover)
+          TextButton(
+            onPressed: busy ? null : () => go(_Step.reset),
+            child: const Text('I have a reset code'),
+          ),
         if (step == _Step.login) ...[
           TextButton(
             onPressed: busy ? null : () => go(_Step.register),

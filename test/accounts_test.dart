@@ -266,6 +266,49 @@ void main() {
     },
   );
 
+  for (final recovery in [false, true]) {
+    testWidgets(
+      'enter a ${recovery ? "reset" : "signup"} code on a second device',
+      (tester) async {
+        final accounts = _Accounts();
+        addTearDown(accounts.events.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: AccountButton(accounts: accounts)),
+          ),
+        );
+        Future<void> tap(String label) async {
+          final target = find.text(label);
+          await tester.ensureVisible(target);
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        await tap('Sign in');
+        if (recovery) await tap('Forgot password?');
+        await tap(
+          recovery ? 'I have a reset code' : 'I have a confirmation code',
+        );
+        await tester.enterText(
+          find.byType(TextField).first,
+          'second@example.org',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('email-code')),
+          '01234567',
+        );
+        if (recovery) {
+          await tester.enterText(find.byType(TextField).last, 'new-password');
+        }
+        final submit = find.byType(FilledButton);
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(accounts.current?.email, 'second@example.org');
+      },
+    );
+  }
+
   for (final (width, theme) in [
     (350.0, Brightness.light),
     (1200.0, Brightness.dark),
@@ -309,7 +352,8 @@ void main() {
       await enter(0, 'viewer@example.org');
       await enter(1, 'password');
       await tap(find.byType(FilledButton));
-      await enter(0, '123456');
+      expect(find.text('viewer@example.org'), findsOneWidget);
+      await enter(1, '12345678');
       await tap(find.byType(FilledButton));
       expect(accounts.current?.email, 'viewer@example.org');
       await tap(find.byTooltip('Choose star avatar'));
@@ -339,8 +383,9 @@ void main() {
       await tap(find.text('Forgot password?'));
       await enter(0, 'viewer@example.org');
       await tap(find.byType(FilledButton));
-      await enter(0, '456789');
-      await enter(1, 'new-password');
+      expect(find.text('viewer@example.org'), findsOneWidget);
+      await enter(1, '45678901');
+      await enter(2, 'new-password');
       await tap(find.byType(FilledButton));
       expect(find.text('Movie fan'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -12,3 +12,12 @@ enabled = true
 enable_confirmations = true
 otp_length = 8
 otp_expiry = 3600
+
+# Requires custom SMTP on the hosted Free project. Keep credentials in Auth.
+[auth.email.template.confirmation]
+subject = "Confirm your CineVault account"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Reset your CineVault password"
+content_path = "./supabase/templates/recovery.html"
