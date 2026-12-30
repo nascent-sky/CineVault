@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import 'app/library_session.dart';
+import 'ui/auth_return.dart';
 import 'cloud/cloud_library.dart';
 import 'cloud/accounts.dart';
 import 'cloud/community.dart';
@@ -18,6 +19,7 @@ import 'core/performance.dart';
 Future<void> main() async {
   final startup = Stopwatch()..start();
   WidgetsFlutterBinding.ensureInitialized();
+  if (kIsWeb && handleAuthReturn(Uri.base)) return;
   PaintingBinding.instance.imageCache
     ..maximumSize = 180
     ..maximumSizeBytes = 64 * 1024 * 1024;

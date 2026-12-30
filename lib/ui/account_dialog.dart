@@ -162,7 +162,7 @@ class _SignInState extends State<_SignIn> {
       _Step.login => 'Sign in',
       _Step.register => 'Create account',
       _Step.confirm => 'Confirm email',
-      _Step.recover => 'Send reset code',
+      _Step.recover => 'Send reset email',
       _Step.reset => 'Reset password',
     };
     final needsCode = step == _Step.confirm || step == _Step.reset;
@@ -172,7 +172,9 @@ class _SignInState extends State<_SignIn> {
         Text(title, style: cineDisplay(context, 28)),
         const SizedBox(height: 12),
         Text(
-          needsCode ? 'Enter the code sent to ${email.text.trim()}.' : 'Sign in to sync your library, diary, lists, favorites and TV progress. You choose whether to copy your guest library.',
+          needsCode
+              ? 'Open the link sent to ${email.text.trim()}, then return to sign in. If the email contains a code instead, enter it below.'
+              : 'Sign in to sync your library, diary, lists, favorites and TV progress. You choose whether to copy your guest library.',
           style: TextStyle(color: context.cine.muted),
         ),
         const SizedBox(height: 20),
@@ -191,7 +193,9 @@ class _SignInState extends State<_SignIn> {
             enabled: !busy,
             keyboardType: TextInputType.number,
             autofillHints: const [AutofillHints.oneTimeCode],
-            decoration: const InputDecoration(labelText: 'Email code'),
+            decoration: const InputDecoration(
+              labelText: 'Email code (if provided)',
+            ),
           ),
         if (step != _Step.recover && step != _Step.confirm) ...[
           const SizedBox(height: 12),

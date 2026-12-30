@@ -5,23 +5,44 @@ These instructions apply to `feature/social-library`. The published v1.0.0 binar
 ## Set up a project
 
 1. Use a Supabase project with email and password sign-in enabled and public schema access through the Data API. Apply [the account migration](../supabase/migrations/20261221000100_social_library.sql), [the Community migration](../supabase/migrations/20261222000100_community.sql), [the Social Discovery migration](../supabase/migrations/20261223000100_social_discovery.sql), [the personal library migration](../supabase/migrations/20261229000100_personal_library.sql) and [the account safety migration](../supabase/migrations/20261229000200_account_safety.sql) in that order, once each in the SQL editor as the database owner. Apply only the missing migrations on an existing project. Phase 11.5 projects need only the fifth migration. The Community migration uses the standard Supabase Auth roles and enables the pg_trgm extension for indexed name and title searches. Review existing tables before applying it to a shared project.
-2. Enable email confirmation and configure delivery to your intended users. In the **Confirm signup** and **Reset password** email templates, include the code `{{ .Token }}` in the message body. For example, use `<p>Your CineVault confirmation code is {{ .Token }}</p>` and `<p>Your CineVault password reset code is {{ .Token }}</p>` respectively. Keep the templates distinct. CineVault accepts codes in the app on all three platforms. It does not consume authentication links or change existing title deep links. Turning confirmation off signs new users in immediately.
+2. Enable email confirmation and set the Auth site URL to the HTTPS root of your Phase 11 Web build. Default Supabase signup and password recovery links open there. CineVault removes the session fragment from browser history and uses a temporary client so a link never replaces the browser’s signed-in account. After confirmation or reset, sign in on your original device.
 3. Copy [.env.example](../.env.example) to the ignored `.env` if you have no local configuration yet. Keep your existing TMDB setting. Add the project HTTPS origin and **publishable** key.
 
 ```dotenv
 SUPABASE_URL=https://PROJECT_REF.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
+CINEVAULT_WEB_URL=https://phase-11-7--cinevault-explore.netlify.app/
 ```
 
 Run `flutter pub get`, then `flutter run --dart-define-from-file=.env`. Rebuild after changing settings. Missing or invalid client configuration leaves guest mode available. The account control appears in **My Library** when configured. Network access is needed for account operations.
 
-For release builds, append only these two defines to the existing Android, Windows or Web build command. In PowerShell, with the public settings in your environment, use the following format.
+## Hosted preview
+
+The [Phase 11.7 preview](https://phase-11-7--cinevault-explore.netlify.app/) uses the CineVault Free project in Mumbai. Use the linked project from the repository root. Check the project reference, migration list, plan and Auth diff before applying changes. Review the [Auth configuration](../supabase/config.toml) and change its origin if you deploy a different preview.
 
 ```powershell
-flutter build web --release --no-web-resources-cdn --dart-define=SUPABASE_URL=$env:SUPABASE_URL --dart-define=SUPABASE_PUBLISHABLE_KEY=$env:SUPABASE_PUBLISHABLE_KEY
+npx supabase link --project-ref ubipqawlbwkotlmagdox
+npx supabase migration list --remote
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
+npx supabase config diff --remote=ubipqawlbwkotlmagdox
+npx supabase config push --remote=ubipqawlbwkotlmagdox
 ```
 
-All Dart defines are client-visible. Never use a database password, JWT signing secret, service role or secret key in the application. Never bundle the development `.env` in releases. Native TMDB access continues to use a personal device key. Web catalogue requests still use Netlify. The Supabase client does not receive the TMDB key.
+The five migrations install the PostgreSQL functions, policies and triggers, including account deletion and moderation. No Supabase Edge Function deployment is needed. Assign moderators by verified Auth UUID as described below.
+
+The [default Supabase mail service](https://supabase.com/docs/guides/auth/auth-smtp) restricts delivery to project team addresses. Configure custom SMTP in Auth before inviting outside testers. Leave the default link templates in place, or after configuring delivery, copy the optional [signup](../supabase/templates/confirmation.html) and [recovery](../supabase/templates/recovery.html) code templates into their corresponding email settings. Codes can be entered on all three platforms. Test actual inbox delivery separately from generated test links.
+
+For release builds on Windows, install Flutter dependencies first. Configure Android release signing for the APK. The [hosted build script](../tool/build_hosted.ps1) passes only the three public settings above to Flutter. Choose `-Target web`, `windows`, `apk` or `all`. Verify the linked Netlify site before publishing a draft under the preview alias.
+
+```powershell
+flutter pub get
+./tool/build_hosted.ps1 -Target all
+netlify status
+netlify deploy --no-build --dir build/web --functions netlify/functions --alias phase-11-7
+```
+
+All Dart defines are client-visible. Never include the development `.env`, database password, JWT signing secret, SMTP credentials, service role or secret key in distributed builds. Native releases ask for a personal TMDB key on the device. The Web release uses the existing Netlify catalogue function. Keep the alias reserved while it is the Auth redirect destination.
 
 ## Data boundaries
 
