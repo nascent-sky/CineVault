@@ -52,6 +52,14 @@ The [Supabase default mailer](https://supabase.com/docs/guides/auth/auth-smtp) o
 4. Register from the preview with a mailbox outside the project team. Check the actual sender and inbox, open the confirmation link, sign in and reload. Request a password reset, open the recovery link, change the password and check that only the new password works. Generated test links do not verify delivery.
 5. For a second device, use a fresh email. Choose **I have a confirmation code** or **Forgot password? → I have a reset code**. Enter the address and code from the same message. Opening the link consumes that code. If a scanner consumes a link first, request a new email.
 
+### Verify a deployed mailer
+
+After applying the two templates, run the configuration check again. The CLI should report that Auth is up to date. A matching configuration verifies the templates and sender settings only. Validate delivery with a real signup, then confirm a separate recovery message and a new password login. Use an account you control. Keep links, codes, session tokens and passwords out of logs and commits.
+
+If signup returns **Error sending confirmation email**, check the project's Auth logs before retrying. Gmail [SMTP error 535](https://support.google.com/mail/answer/3726730?hl=en) indicates that Gmail rejected the SMTP credentials. Verify the sender and SMTP username match the Google account that issued the app password. Generate a fresh app password in that account and save its 16 characters without spaces directly in Supabase. Check whether the user exists before retrying signup. If an unconfirmed account exists, resend confirmation. Never turn off email confirmation to work around a delivery problem.
+
+For a public deployment, set the Auth Site URL and the native profile-sharing URL to the public Web origin together. Verify both link types on that origin before retiring the preview.
+
 ## Data boundaries
 
 - **Device** — Hive is the primary store. Guest boxes keep their original names. Signed-in libraries, achievements, personal data, queued changes and pull cursors are partitioned by Supabase user ID. Signing out hides the account data and restores the guest library. Pending operations resume when that user returns. Appearance and browsing preferences remain device-wide.
