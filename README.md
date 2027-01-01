@@ -1,26 +1,50 @@
 # CineVault
 
-Browse movies, TV shows and the people behind them. Track what you watch, explore shared credits and keep your library on your own device.
+Explore movies, TV and the people behind them. Keep a private library on your device or sign in to sync across devices, follow friends and compare shelves.
 
-**[Open CineVault](https://cinevault-explore.netlify.app)** · [Download v1.0.0](https://github.com/nascent-sky/CineVault/releases/tag/v1.0.0) · [Release checksums](https://github.com/nascent-sky/CineVault/releases/download/v1.0.0/SHA256SUMS.txt)
+**[Open CineVault](https://cinevault-explore.netlify.app)** · [Download v1.1.0](https://github.com/nascent-sky/CineVault/releases/tag/v1.1.0) · [Release checksums](https://github.com/nascent-sky/CineVault/releases/download/v1.1.0/SHA256SUMS.txt)
 
-![Christopher Nolan’s career highlights](docs/screenshots/phase10/desktop-profile.jpg)
+![A synced CineVault library with movie and TV reactions](docs/screenshots/v1.1.0/synced-library.jpg)
+
+[What's new in 1.1.0](CHANGELOG.md) · [Community and privacy](#community-and-privacy) · [Build from source](#run-locally)
 
 ## Install CineVault
 
 - **Web** — Open [CineVault](https://cinevault-explore.netlify.app) in a modern browser. Use the same browser profile to return to your library.
-- **Android** — Download [CineVault-Android.apk](https://github.com/nascent-sky/CineVault/releases/download/v1.0.0/CineVault-Android.apk), open it and follow the installation prompts. If replacing a debug-signed build, export a JSON backup first. Android may require uninstalling that older build, which removes local data. Import the backup after installation.
-- **Windows x64** — Download [CineVault-Windows-x64.zip](https://github.com/nascent-sky/CineVault/releases/download/v1.0.0/CineVault-Windows-x64.zip), extract the entire archive and launch `cinevault.exe`. Keep the DLLs and data folder alongside it.
+- **Android** — Download [CineVault-Android.apk](https://github.com/nascent-sky/CineVault/releases/download/v1.1.0/CineVault-Android.apk), open it and follow the installation prompts. If replacing a debug-signed build, export a JSON backup first. Android may require uninstalling that older build, which removes local data. Import the backup after installation.
+- **Windows x64** — Download [CineVault-Windows-x64.zip](https://github.com/nascent-sky/CineVault/releases/download/v1.1.0/CineVault-Windows-x64.zip), extract the entire archive and launch `cinevault.exe`. Keep the DLLs and data folder alongside it.
 
-**Android and Windows setup** — On first launch, enter your personal [TMDB v3 API key](https://www.themoviedb.org/settings/api) and select **Connect**. Use the API key, not the longer read access token. CineVault stores the key in secure device storage and contacts TMDB directly. Choose **Use offline** to access your library without a key. To change or remove it, open **My Library → More library options → TMDB API key**. Retry or reopen the catalogue after changing the key. The web app needs no personal API key.
+**Android and Windows setup** — On first launch, enter your personal [TMDB v3 API key](https://www.themoviedb.org/settings/api) and select **Connect**. Choose the v3 API key field. CineVault stores the key in secure device storage and contacts TMDB directly. Choose **Use offline** to access your library without a key. To change or remove it, open **My Library → More library options → TMDB API key**. Retry or reopen the catalogue after changing the key. The web app needs no personal API key.
 
-The catalogue needs an internet connection. Each installation has its own local library. Transfer it between devices using JSON export and import.
+### Upgrade from v1.0.0
+
+Export a JSON backup from **My Library → More library options → Backup & export** before changing devices or installations. On Android, install over the signed v1.0.0 APK. On Windows, close CineVault, extract the new ZIP into a fresh folder and use the same Windows account. On Web, reload the same site in the same browser profile without clearing site data. Your existing library stays in guest mode.
+
+The catalogue needs an internet connection. You can continue using your local library offline. For optional sync, open **My Library → Sign in → Create account**. Use the confirmation link or enter the code once. Return to CineVault and sign in. Use **Forgot password?** for recovery.
+
+## Community and privacy
+
+![Public viewing shelves and filters on a demo profile](docs/screenshots/v1.1.0/community-profile.jpg)
+
+Signed-in movie and TV records sync across devices, including viewing status, reactions, watched dates, ratings, reviews and notes. Hive saves edits offline. Tap the sync indicator in **My Library** to retry immediately. The first sign-in on a device offers **Merge library** or **Keep separate** when guest data exists. Both choices leave the original guest library intact. Diary entries and repeat viewings, custom lists and their members, favorite movies, shows and people, and TV seasons and episode marks now sync privately. Sharing your viewing shelves leaves these records private. Browsing history and hidden suggestions stay on the device.
+
+In **Community**, search by username or display name, follow people, and explore shared shelves. Open a poster to see details or use its badge to update your own library. Profiles start private. **My profile** lets you share with members, allow public access, and choose whether to include shelves. Notes, ratings, reviews and watched dates stay private.
+
+Open **Community → Settings** to manage profile visibility, shelf access and activity sharing. Report a profile or shared title from its menu, block a member, or manage blocked accounts in Settings. Settings also includes community guidelines, terms, privacy and permanent account deletion. [Privacy](https://cinevault-explore.netlify.app/privacy) · [Terms](https://cinevault-explore.netlify.app/terms) · [Community guidelines](https://cinevault-explore.netlify.app/guidelines) · [Delete account](https://cinevault-explore.netlify.app/delete-account)
+
+Signed-in members can browse **Friends’ activity**, find unwatched picks under **For you**, or choose **Compare libraries** on a shared profile to explore overlap, favorites and differences. [Social Discovery setup and scoring](docs/SUPABASE.md#social-discovery) explains how visibility, recommendations and taste matches work.
+
+[Mobile profile](docs/screenshots/v1.1.0/community-phone.jpg) · [Friends’ activity](docs/screenshots/phase114/windows-activity.png) · [Compare libraries](docs/screenshots/phase114/android-comparison.png)
+
+The profile and library screenshots use demonstration accounts.
 
 | People Explorer | Shared productions | Light appearance |
 | --- | --- | --- |
 | ![Browse people](docs/screenshots/phase10/android-people.jpg) | ![Explore collaborations](docs/screenshots/phase10/android-shared.jpg) | ![Profile and Known for](docs/screenshots/phase10/android-brown.jpg) |
 
 ## What you can do
+
+![Inception on the Web catalogue](docs/screenshots/v1.1.0/inception.jpg)
 
 - Explore curated movie and TV shelves, theatrical releases, and filtered catalogue results. Search for titles, people, collections, companies, and keywords, or look up a supported external ID.
 - Follow links among titles, full credits, person profiles, sortable filmographies, collections, studios, networks, genres, and keywords. Explore TV seasons, specials, episodes, stills, and guest stars.
@@ -99,17 +123,9 @@ flutter run -d <android-device-id> --dart-define-from-file=.env
 
 `.env` is ignored by Git and excluded from Flutter assets. Passing `--dart-define-from-file=.env` makes the supplied key extractable from that local build. Only the Web release uses the public CineVault catalogue function. Never include signing credentials in Dart defines.
 
-## Optional accounts on feature/social-library
+## Optional account configuration
 
-[Supabase setup, hosted preview and local verification](docs/SUPABASE.md) covers the database migrations, email templates and public client settings for Android, Windows and Web. With accounts configured, open **My Library → Sign in** to register, recover a password or edit a profile. Leaving Supabase unconfigured keeps the guest experience.
-
-Signed-in movie and TV records sync across devices, including viewing status, reactions, watched dates, ratings, reviews and notes. Hive saves edits offline. Tap the sync indicator in **My Library** to retry immediately. The first sign-in on a device offers **Merge library** or **Keep separate** when guest data exists. Both choices leave the original guest library intact. Diary entries and repeat viewings, custom lists and their members, favorite movies, shows and people, and TV seasons and episode marks now sync privately. Sharing your viewing shelves leaves these records private. Browsing history and hidden suggestions stay on the device.
-
-In **Community**, search by username or display name, follow people, and explore shared shelves. Open a poster to see details or use its badge to update your own library. Profiles start private. **My profile** lets you share with members, allow public access, and choose whether to include shelves. Notes, ratings, reviews and watched dates stay private.
-
-Open **Community → Settings** to manage profile visibility, shelf access and activity sharing. Report a profile or shared title from its menu, block a member, or manage blocked accounts in Settings. Settings also includes community guidelines, terms, privacy and permanent account deletion. The Web deletion page is available at `/delete-account` on deployments of this branch.
-
-Signed-in members can browse **Friends’ activity**, find unwatched picks under **For you**, or choose **Compare libraries** on a shared profile to explore overlap, favorites and differences. [Social Discovery setup and scoring](docs/SUPABASE.md#social-discovery) explains how visibility, recommendations and taste matches work.
+[Supabase setup and verification](docs/SUPABASE.md) covers the migrations, email templates, public client settings and moderation. For development, use a separate project or leave Supabase unconfigured to run in guest mode.
 
 ## Build and verify
 
@@ -120,13 +136,10 @@ flutter test
 
 ### Release builds with live TMDB access
 
-Web release builds use `https://cinevault-explore.netlify.app/.netlify/functions/tmdb`. Set `TMDB_API_KEY` in the Netlify production environment for the function. For Windows, install the Visual Studio C++ ATL component for x64 alongside the desktop C++ workload. Build without local credentials and deploy the web directory and function together.
+Web release builds use `https://cinevault-explore.netlify.app/.netlify/functions/tmdb`. Set `TMDB_API_KEY` in the Netlify production environment for the function. For Windows, install the Visual Studio C++ ATL component for x64 alongside the desktop C++ workload. For builds with accounts, set the three public values in the [setup guide](docs/SUPABASE.md) and configure Android signing. The PowerShell helper excludes the development TMDB key. Pass `web`, `windows` or `apk` instead of `all` to build one platform.
 
-```sh
-flutter build apk --release
-flutter build windows --release
-flutter build web --release --no-web-resources-cdn
-netlify deploy --prod --no-build --dir build/web --functions netlify/functions
+```powershell
+./tool/build_hosted.ps1 -Target all
 ```
 
 | Platform | Release output |
@@ -151,6 +164,7 @@ The default Android APK uses debug signing for local QA. Supply an ignored `andr
 | [`lib/app`](lib/app) | Responsive shell integration, typed routes, browser history, and bounded mounted exploration state. |
 | [`lib/catalogue`](lib/catalogue) and [`lib/core/network`](lib/core/network) | TMDB repositories, deduplicated requests, bounded JSON caches, paginated feeds, and CDN artwork selection. |
 | [`lib/library`](lib/library) | Backward-compatible Hive storage, diary and tracking records, JSON and CSV serialization, and personal discovery and statistics. |
+| [`lib/cloud`](lib/cloud) and [`supabase`](supabase) | Optional accounts, synchronization, visibility rules and Community. |
 | [`lib/ui`](lib/ui) | Shared artwork, poster grids, design tokens, entity views, and offline personal library screens. |
 | [`test`](test) and [`scripts`](scripts) | Deterministic fixtures, Flutter regression tests, hardware Chrome and native checks, and credential-redacted measurements. |
 

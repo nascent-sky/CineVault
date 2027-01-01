@@ -1,6 +1,6 @@
 # Optional Supabase accounts
 
-These instructions apply to `feature/social-library`. The published v1.0.0 binaries do not include accounts.
+CineVault v1.1.0 includes optional accounts. The v1.0.0 binaries remain local-only. Use a separate Supabase project for development.
 
 ## Set up a project
 
@@ -11,14 +11,14 @@ These instructions apply to `feature/social-library`. The published v1.0.0 binar
 ```dotenv
 SUPABASE_URL=https://PROJECT_REF.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
-CINEVAULT_WEB_URL=https://phase-11-7--cinevault-explore.netlify.app/
+CINEVAULT_WEB_URL=https://cinevault-explore.netlify.app/
 ```
 
 Run `flutter pub get`, then `flutter run --dart-define-from-file=.env`. Rebuild after changing settings. Missing or invalid client configuration leaves guest mode available. The account control appears in **My Library** when configured. Network access is needed for account operations.
 
-## Hosted preview
+## Production configuration
 
-The [Phase 11.7 preview](https://phase-11-7--cinevault-explore.netlify.app/) uses the CineVault Free project in Mumbai. Use the linked project from the repository root. Check the project reference, migration list, plan and Auth diff before applying changes. On Free, set up [custom SMTP](#authentication-email) before pushing Auth settings. Supabase rejects template changes with its default mailer. Review the [Auth configuration](../supabase/config.toml) and change its origin if you deploy a different preview.
+The [public Web app](https://cinevault-explore.netlify.app/) uses the CineVault Free project in Mumbai. Use the linked project from the repository root. Check the project reference, migration list, plan and Auth diff before applying changes. On Free, set up [custom SMTP](#authentication-email) before pushing Auth settings. Supabase rejects template changes with its default mailer. Review the [Auth configuration](../supabase/config.toml) and change its origin for other deployments.
 
 ```powershell
 npx supabase link --project-ref ubipqawlbwkotlmagdox
@@ -31,16 +31,16 @@ npx supabase config push --remote=ubipqawlbwkotlmagdox
 
 The five migrations install the PostgreSQL functions, policies and triggers, including account deletion and moderation. No Supabase Edge Function deployment is needed. Assign moderators by verified Auth UUID as described below.
 
-For release builds on Windows, install Flutter dependencies first. Configure Android release signing for the APK. The [hosted build script](../tool/build_hosted.ps1) passes only the three public settings above to Flutter. Choose `-Target web`, `windows`, `apk` or `all`. Verify the linked Netlify site before publishing a draft under the preview alias.
+For release builds on Windows, install Flutter dependencies first. Configure Android release signing for the APK. The [hosted build script](../tool/build_hosted.ps1) passes only the three public settings above to Flutter. Choose `-Target web`, `windows`, `apk` or `all`. Verify the linked Netlify site before publishing the production bundle. For a draft, use a separate alias and omit the production flag.
 
 ```powershell
 flutter pub get
 ./tool/build_hosted.ps1 -Target all
 netlify status
-netlify deploy --no-build --dir build/web --functions netlify/functions --alias phase-11-7
+netlify deploy --prod --no-build --dir build/web --functions netlify/functions
 ```
 
-All Dart defines are client-visible. Never include the development `.env`, database password, JWT signing secret, SMTP credentials, service role or secret key in distributed builds. Native releases ask for a personal TMDB key on the device. The Web release uses the existing Netlify catalogue function. Keep the alias reserved while it is the Auth redirect destination.
+All Dart defines are client-visible. Never include the development `.env`, database password, JWT signing secret, SMTP credentials, service role or secret key in distributed builds. Native releases ask for a personal TMDB key on the device. The Web release uses the existing Netlify catalogue function. The production site root is the Auth redirect destination.
 
 ## Authentication email
 
@@ -48,8 +48,8 @@ The [Supabase default mailer](https://supabase.com/docs/guides/auth/auth-smtp) o
 
 1. In the dedicated Google account, create an [app password](https://myaccount.google.com/apppasswords) named CineVault. Check [Google's eligibility requirements](https://support.google.com/accounts/answer/185833) if the option is unavailable.
 2. Enable custom SMTP in [Supabase Auth](https://supabase.com/dashboard/project/ubipqawlbwkotlmagdox/auth/smtp). Use `smtp.gmail.com`, port `465`, sender name `CineVault`, and the full Gmail address for both sender email and SMTP username. Enter the app password directly in the dashboard. Keep it out of source control, CLI arguments, logs, Flutter defines, Netlify and all local environment files. Revoke it at Google if exposed.
-3. Run the configuration diff and push commands above. Confirm both subjects **and** HTML bodies in the dashboard. The [signup](../supabase/templates/confirmation.html) and [recovery](../supabase/templates/recovery.html) templates use Supabase's [single-use link and code](https://supabase.com/docs/guides/auth/auth-email-templates). Keep email confirmation enabled, link tracking off and the Site URL at the preview root. If changing the one-hour expiry, update both messages.
-4. Register from the preview with a mailbox outside the project team. Check the actual sender and inbox, open the confirmation link, sign in and reload. Request a password reset, open the recovery link, change the password and check that only the new password works. Generated test links do not verify delivery.
+3. Run the configuration diff and push commands above. Confirm both subjects **and** HTML bodies in the dashboard. The [signup](../supabase/templates/confirmation.html) and [recovery](../supabase/templates/recovery.html) templates use Supabase's [single-use link and code](https://supabase.com/docs/guides/auth/auth-email-templates). Keep email confirmation enabled, link tracking off and the Site URL at the Web origin root. If changing the one-hour expiry, update both messages.
+4. Register from the Web app with a mailbox outside the project team. Check the actual sender and inbox, open the confirmation link, sign in and reload. Request a password reset, open the recovery link, change the password and check that only the new password works. Generated test links do not verify delivery.
 5. For a second device, use a fresh email. Choose **I have a confirmation code** or **Forgot password? → I have a reset code**. Enter the address and code from the same message. Opening the link consumes that code. If a scanner consumes a link first, request a new email.
 
 ### Verify a deployed mailer
@@ -75,7 +75,7 @@ Open **Community → Settings** or **My Library → More library options → Set
 
 Deleting the Auth user cascades to their app records. The client clears only that account’s Hive boxes and signs out. A second client with a still-valid session checks for account removal before sending its queue. An offline device or one with an expired session may retain local files. If necessary, clear those separately after backing up independent guest data. Deletion cannot recall exported files.
 
-Web builds support `/delete-account`, `/privacy`, `/terms` and `/guidelines`. Serve the app from the origin root with the included SPA fallback. The deletion page supports sign-in and password recovery. These paths apply to this branch once deployed.
+Web builds support `/delete-account`, `/privacy`, `/terms` and `/guidelines`. Serve the app from the origin root with the included SPA fallback. The deletion page supports sign-in and password recovery. These paths are available on the production site.
 
 Use **Report or block** on a profile. The report can include the visible profile or a title on the current shelf. The server captures only the selected shared content and the reporter’s explanation. Blocking removes both follows and hides the accounts from each other while signed in. Public profiles are still accessible to signed-out visitors. Unblocking in Settings does not restore follows.
 
@@ -103,7 +103,7 @@ Run the assignment and revocation separately. Reviewers open **Settings → Revi
 - In **Community → My profile**, save a username to follow people. Enable **Share profile with members** to appear in member searches. **Public profile** also allows guests to search for you and open your profile. Existing member profiles stay members-only on upgrade. Turning off member sharing clears both public and shelf sharing on save.
 - **Share viewing shelves** lets your chosen audience see titles and statuses, poster previews and unique counts. The Watched shelf includes Liked It and Loved It. Each movie and TV show counts once, even when the two media types share a TMDB ID. Use the refresh icon to reload the latest synced profile. Personal badges and Quick Log always use the visitor’s own local library.
 - The migration backfills a read-only projection of marked titles and maintains it in the same transaction as each library change. Only owner ID, media type, TMDB ID, title, poster path, release year and status enter this projection. Notes, reviews, ratings, viewing dates, deleted rows and unmarked titles are excluded. Follower and following lists and counts include only connections where the reader can see both profiles. Following someone never unlocks a private library.
-- **Copy profile link** uses the current web app address with a route such as `/#/community/film_fan`. For native builds, set `--dart-define=CINEVAULT_WEB_URL=https://your-web-host/` to a Web build of this branch using the same Supabase project. The default is `https://cinevault-explore.netlify.app/`. The published v1.0.0 site does not yet support Community links. Members-only profiles require a signed-in session.
+- **Copy profile link** uses the current web app address with a route such as `/#/community/film_fan`. For native builds, set `--dart-define=CINEVAULT_WEB_URL=https://your-web-host/` to a v1.1.0 Web build using the same Supabase project. The default is `https://cinevault-explore.netlify.app/`. Members-only profiles require a signed-in session.
 
 ## Social Discovery
 

@@ -18,7 +18,8 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Explore movies, TV, and the people behind them. Keep a personal watchlist, diary, and viewing history in CineVault.">
+  <meta name="description" content="Discover movies and TV, keep a viewing diary, sync your library and explore recommendations from people you follow.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090C13">
 
   <!-- iOS meta tags & icons -->
@@ -32,16 +33,18 @@
 
   <title>CineVault</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    body { margin: 0; background: #090d16; }
+    #cinevault { position: fixed; inset: 0; }
+    /* The hosting badge owns a 64px hit area. Keep compact navigation
+       above it even when the host adds the badge after Flutter starts. */
+    @media (max-width: 599px) {
+      body:has(#nl-badge-frame) #cinevault { bottom: 64px; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <div id="cinevault"></div>
   <script>
     // Preserve direct policy and account links with Flutter's hash router.
     const path = location.pathname.replace(/\/$/, '');

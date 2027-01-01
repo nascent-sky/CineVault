@@ -6,6 +6,7 @@ import '../core/material.dart';
 void showCineAbout(BuildContext context) => showAboutDialog(
   context: context,
   applicationName: 'CineVault',
+  applicationVersion: '1.1.0',
   applicationIcon: SvgPicture.asset(
     'assets/images/branding/cinevault_emblem.svg',
     width: 48,

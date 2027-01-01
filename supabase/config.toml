@@ -2,8 +2,8 @@ project_id = "cinevault"
 
 # Keep other hosted services and SMTP credentials managed by the project.
 [auth]
-site_url = "https://phase-11-7--cinevault-explore.netlify.app/"
-additional_redirect_urls = ["https://phase-11-7--cinevault-explore.netlify.app/delete-account", "https://phase-11-7--cinevault-explore.netlify.app/#/delete-account"]
+site_url = "https://cinevault-explore.netlify.app/"
+additional_redirect_urls = ["https://cinevault-explore.netlify.app/delete-account", "https://cinevault-explore.netlify.app/#/delete-account"]
 enable_signup = true
 minimum_password_length = 8
 
